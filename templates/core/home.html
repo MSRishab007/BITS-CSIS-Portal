@@ -52,11 +52,11 @@
         <tbody class="stagger">
         {% for p in recent %}
           <tr style="--i: {{ forloop.counter0 }}">
-            <td><a class="row-link mono" href="{% url 'purchases:detail' p.pk %}">{{ p.invoice_number }}</a></td>
-            <td>{{ p.vendor }}</td>{% if user.can_view_all_records %}<td>{{ p.owner.full_name }}</td>{% endif %}
-            <td class="nowrap muted">{{ p.purchase_date|date:"d M Y" }}</td>
+            <td><a class="row-link mono" href="{% url 'purchases:detail' p.pk %}">{{ p.reference }}</a></td>
+            <td>{{ p.vendor|default:"—" }}</td>{% if user.can_view_all_records %}<td>{{ p.owner.full_name }}</td>{% endif %}
+            <td class="nowrap muted">{{ p.purchase_date|date:"d M Y"|default:"—" }}</td>
             <td class="right">{{ p.item_count }}</td>
-            <td class="right nowrap">₹{{ p.bill_amount|inr }}</td></tr>
+            <td class="right nowrap">{{ p.bill_amount|rupees }}</td></tr>
         {% endfor %}
         </tbody>
       </table>
@@ -78,7 +78,7 @@
   <ul class="timeline">
     {% for it in expiring %}
       <li><a href="{% url 'purchases:detail' it.purchase_id %}"><strong>{{ it.item_name }}</strong></a>
-        <div class="when">Ends {{ it.warranty_end_date|date:"d M Y" }} ({{ it.warranty_end_date|timeuntil }}) · invoice <span class="mono">{{ it.purchase.invoice_number }}</span></div></li>
+        <div class="when">Ends {{ it.warranty_end_date|date:"d M Y" }} ({{ it.warranty_end_date|timeuntil }}) · <span class="mono">{{ it.purchase.reference }}</span></div></li>
     {% endfor %}
   </ul>
 </section>

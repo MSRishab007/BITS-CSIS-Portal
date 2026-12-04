@@ -9,7 +9,7 @@
   <ul class="hbars" x-show="!table" role="list">
     {% for r in rows %}
     <li class="hbar{% if r.other %} is-other{% endif %}" style="--i: {{ forloop.counter0 }}">
-      {% if param and r.id %}<a class="hbar-label" href="?{{ querystring }}&amp;{{ param }}={{ r.id }}" title="Filter by {{ r.label }}">{{ r.label }}</a>
+      {% if param and r.id %}<a class="hbar-label" href="?{% drill_qs f param r.id %}" title="Filter by {{ r.label }}">{{ r.label }}</a>
       {% else %}<span class="hbar-label">{{ r.label }}</span>{% endif %}
       <span class="hbar-track" tabindex="0" style="--w: {{ r.pct }}%">
         <span class="hbar-fill"></span>

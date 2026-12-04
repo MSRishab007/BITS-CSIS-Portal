@@ -24,7 +24,7 @@
     <table class="table">
       <thead><tr>
         <th>{% if kind == "fields" %}Label{% else %}Name{% endif %}</th>
-        {% if kind == "categories" %}<th class="right">Types</th>{% endif %}
+        {% if kind == "categories" %}<th class="right">Types</th><th>Hardware specs</th>{% endif %}
         {% if kind == "funding" %}<th>Asks for project no.</th>{% endif %}
         {% if kind == "venues" %}<th>Building</th>{% endif %}
         {% if kind == "vendors" %}<th>GSTIN</th><th>Added</th>{% endif %}
@@ -38,7 +38,7 @@
           <td><a class="row-link" href="{% url 'administration:lookup_edit' kind o.pk %}">{% if kind == "fields" %}{{ o.label }}{% else %}{{ o.name }}{% endif %}</a>
             {% if kind == "fields" and o.required %}<span class="badge badge-accent">required</span>{% endif %}
             {% if kind == "vendors" and o.contact_person %}<div class="small muted">{{ o.contact_person }}{% if o.phone %} · {{ o.phone }}{% endif %}</div>{% endif %}</td>
-          {% if kind == "categories" %}<td class="right">{{ o.type_count }}</td>{% endif %}
+          {% if kind == "categories" %}<td class="right">{{ o.type_count }}</td><td>{% if o.has_hardware_specs %}Asked{% else %}<span class="muted">No</span>{% endif %}</td>{% endif %}
           {% if kind == "funding" %}<td>{% if o.requires_project_details %}Yes{% else %}<span class="muted">No</span>{% endif %}</td>{% endif %}
           {% if kind == "venues" %}<td>{{ o.building|default:"—" }}</td>{% endif %}
           {% if kind == "vendors" %}<td class="mono small">{{ o.gstin|default:"—" }}</td>

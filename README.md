@@ -148,16 +148,29 @@ form behaviour in `static/js/purchase-form.js`.
 ## Data model
 
 ```
-Purchase (one invoice)          PurchaseItem (one line on the invoice)
-  owner ─► User                   purchase ─► Purchase
-  vendor ─► Vendor                category ─► Category, item_type ─► ItemType
-  invoice_number, order_number    item_name, quantity, amount
-  purchase_date, delivery_date    funding_source ─► FundingSource
-  bill_amount, bill_file            (+ project no. & PI for Research Grant)
-  remarks, extra{custom fields}   venue ─► Venue, serial_numbers, asset_tag
-                                  warranty_end_date, status, remarks, extra{}
+Purchase (invoice, or existing-asset record)   PurchaseItem (one line)            Asset (one physical unit)
+  kind: PURCHASE | EXISTING                      purchase ─► Purchase               item ─► PurchaseItem
+  owner ─► User, vendor ─► Vendor (optional       category, item_type, item_name     serial_number, asset_tag
+    for existing assets)                         quantity (= number of units)       hostname, ip_address, mac_address
+  invoice_number, invoice_date                   amount, funding_source             operating_system, administered_by
+  order_number, order_date (PO)                    (+ project no. & PI)             venue, rack, rack_position, role
+  purchase_date, delivery_date                   venue (default for its units)      condition: Working | Not working |
+  bill_amount, bill_file                         warranty_end_date, warranty_type     Under repair | Not checked
+  remarks, extra{custom fields}                  cpu, ram_gb, gpu_model,            status: In use | In store |
+                                                   gpus_per_unit, storage,            Transferred | Disposed
+                                                   specifications, expansion_notes  last_verified_on, remarks
+                                                 remarks, extra{}
 ```
 
+- **Units:** an item always has exactly `quantity` units. The purchase form's
+  serial-number box fills the units in order; everything else per unit is
+  edited on the item's **Units** page (a grid). Serial numbers and asset tags
+  are unique across the portal (ignoring case).
+- **Existing assets:** equipment bought before the portal. Vendor, invoice,
+  dates and amount are optional; they don't count in spend figures.
+- **Asset register** (`/assets/`): every unit, filterable by condition, status,
+  venue, warranty and category, with an Excel export laid out like the
+  department's inventory sheet.
 - **Who sees what:** `Purchase.objects.visible_to(user)` returns everything for
   Admin/HoD and only their own invoices for faculty. Every list screen uses it.
 - **Change history:** every add/edit/delete of users, lookup lists, invoices

@@ -82,8 +82,10 @@ def month_starts(start: datetime.date, end: datetime.date):
 
 def monthly(qs, date_field, amount_field, date_from, date_to, today, max_months=36):
     """({month: value}, bars, ticks) for a vertical monthly chart."""
+    # Records without a date (existing assets) can't be placed on the timeline.
     by_month = {r["month"]: r["v"] or Decimal("0")
-                for r in qs.annotate(month=TruncMonth(date_field)).values("month").annotate(v=Sum(amount_field))}
+                for r in qs.filter(**{f"{date_field}__isnull": False})
+                .annotate(month=TruncMonth(date_field)).values("month").annotate(v=Sum(amount_field))}
     months = []
     if by_month or date_from:
         start = date_from or min(by_month)

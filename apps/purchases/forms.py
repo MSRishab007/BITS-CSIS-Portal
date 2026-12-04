@@ -9,13 +9,14 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.forms import inlineformset_factory
 
 from apps.catalog.models import (
     Category, CustomField, FundingSource, ItemType, Vendor, Venue, clean_extra, normalize_vendor_name,
 )
 
-from .models import Purchase, PurchaseItem
+from .models import MAX_UNITS_PER_ITEM, Asset, Purchase, PurchaseItem
 
 EXTRA_PREFIX = "extra__"
 DATE_WIDGET = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -90,11 +91,14 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
 
     class Meta:
         model = Purchase
-        fields = ("owner", "vendor", "invoice_number", "order_number", "purchase_date", "delivery_date",
-                  "bill_amount", "bill_file", "remarks")
+        fields = ("kind", "owner", "vendor", "invoice_number", "invoice_date", "order_number", "order_date",
+                  "purchase_date", "delivery_date", "bill_amount", "bill_file", "remarks")
         widgets = {
+            "kind": forms.RadioSelect,
             "purchase_date": DATE_WIDGET,
             "delivery_date": DATE_WIDGET,
+            "invoice_date": DATE_WIDGET,
+            "order_date": DATE_WIDGET,
             "remarks": forms.Textarea(attrs={"rows": 2}),
             "invoice_number": forms.TextInput(attrs={"autocomplete": "off"}),
         }
@@ -118,6 +122,7 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
         if self.instance.vendor_id:
             self.initial.setdefault("vendor_name", self.instance.vendor.name)
         self.fields["bill_amount"].widget.attrs.update({"step": "0.01", "min": "0", "inputmode": "decimal"})
+        self.fields["kind"].widget.attrs["x-model"] = "kind"
         self.add_custom_fields()
 
     def clean(self):
@@ -128,9 +133,11 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
         if vendor is not None and normalize_vendor_name(name) not in ("", vendor.name_key):
             # The user picked a vendor, then edited the text: treat as typed name.
             vendor = None
+        existing = cleaned.get("kind") == Purchase.Kind.EXISTING
         if vendor is None:
             if not normalize_vendor_name(name):
-                self.add_error("vendor_name", "Choose a vendor or type a new vendor name.")
+                if not existing:  # vendor is optional for an existing asset
+                    self.add_error("vendor_name", "Choose a vendor or type a new vendor name.")
             else:
                 # Uses the existing vendor if the name matches one; otherwise
                 # creates it. The view runs inside a transaction, so if the
@@ -138,10 +145,22 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
                 vendor, created = Vendor.get_or_create_by_name(name, user=self.user)
                 self.vendor_created = created
         cleaned["vendor"] = vendor
-        if vendor is not None:
-            self.instance.vendor = vendor
+        self.instance.vendor = vendor
         self.clean_custom_fields()
         return cleaned
+
+    def _post_clean(self):
+        super()._post_clean()
+        # The model reports a missing vendor on `vendor`, which is hidden:
+        # show it on the visible vendor box instead.
+        if "vendor" in self._errors:
+            for e in self._errors.pop("vendor"):
+                if not self.has_error("vendor_name"):
+                    self.add_error("vendor_name", e)
+
+
+def split_lines(text: str) -> list[str]:
+    return [line.strip() for line in (text or "").splitlines() if line.strip()]
 
 
 class PurchaseItemForm(CustomFieldsMixin, forms.ModelForm):
@@ -151,16 +170,26 @@ class PurchaseItemForm(CustomFieldsMixin, forms.ModelForm):
         label="Venue (where it's placed)", max_length=120, required=False,
         help_text="Pick a lab or room, or type a new one.",
     )
+    serials = forms.CharField(
+        label="Serial numbers / service tags", required=False,
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "One per line, one per unit"}),
+        help_text="One per line. They're given to the units in order.",
+    )
+
+    SPEC_FIELDS = ("cpu", "ram_gb", "gpu_model", "gpus_per_unit", "storage", "specifications", "expansion_notes")
 
     class Meta:
         model = PurchaseItem
         fields = ("category", "item_type", "item_name", "quantity", "amount", "funding_source", "project_number",
-                  "principal_investigator", "venue", "serial_numbers", "asset_tag", "warranty_end_date", "status",
+                  "principal_investigator", "venue", "warranty_end_date", "warranty_type",
+                  "cpu", "ram_gb", "gpu_model", "gpus_per_unit", "storage", "specifications", "expansion_notes",
                   "remarks")
         widgets = {
             "warranty_end_date": DATE_WIDGET,
-            "serial_numbers": forms.Textarea(attrs={"rows": 2, "placeholder": "One per line"}),
             "remarks": forms.Textarea(attrs={"rows": 2}),
+            "specifications": forms.Textarea(attrs={"rows": 2, "placeholder": "Anything else: NICs, PSU, form factor…"}),
+            "expansion_notes": forms.Textarea(attrs={"rows": 2}),
+            "warranty_type": forms.TextInput(attrs={"list": "warranty-types", "placeholder": "e.g. ProSupport"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -175,15 +204,24 @@ class PurchaseItemForm(CustomFieldsMixin, forms.ModelForm):
         self.fields["venue"].queryset = Venue.objects.all()
         self.fields["venue"].required = False
         self.fields["venue"].widget = forms.HiddenInput()
-        if inst.venue_id and not self.is_bound:
-            self.initial.setdefault("venue_name", inst.venue.name)
+        self._old_venue_id = inst.venue_id
+        if inst.pk and not self.is_bound:
+            if inst.venue_id:
+                self.initial.setdefault("venue_name", inst.venue.name)
+            self.initial.setdefault("serials", "\n".join(s for s in inst.units.values_list("serial_number", flat=True) if s))
         self.fields["amount"].widget.attrs.update({"step": "0.01", "min": "0", "inputmode": "decimal"})
-        self.fields["quantity"].widget.attrs.update({"min": "1"})
+        self.fields["quantity"].widget.attrs.update({"min": "1", "max": str(MAX_UNITS_PER_ITEM)})
+        self.fields["ram_gb"].widget.attrs.update({"min": "0", "placeholder": "e.g. 256"})
+        self.fields["gpus_per_unit"].widget.attrs.update({"min": "0"})
         # Bind to the row's Alpine.js state (see static/js/purchase-form.js).
         self.fields["category"].widget.attrs["x-model"] = "category"
         self.fields["funding_source"].widget.attrs["x-model"] = "funding"
         self.fields["item_name"].widget.attrs["x-model"] = "name"
         self.add_custom_fields()
+
+    @property
+    def has_spec_values(self) -> bool:
+        return any(self[name].value() not in (None, "") for name in self.SPEC_FIELDS)
 
     def clean(self):
         cleaned = super().clean()
@@ -193,20 +231,120 @@ class PurchaseItemForm(CustomFieldsMixin, forms.ModelForm):
         venue = Venue.get_or_create_by_name(name)[0] if name else None
         cleaned["venue"] = venue
         self.instance.venue = venue
+
+        quantity = cleaned.get("quantity")
+        serials = split_lines(cleaned.get("serials"))
+        cleaned["serial_list"] = serials
+        if quantity and len(serials) > quantity:
+            self.add_error("serials", f"{len(serials)} serial numbers for {quantity} unit(s). "
+                                      f"Increase the quantity or remove some.")
+        lowered = [s.lower() for s in serials]
+        dupes = sorted({s for s in serials if lowered.count(s.lower()) > 1})
+        if dupes:
+            self.add_error("serials", "Listed twice: " + ", ".join(dupes))
+        elif serials:
+            clash = (Asset.objects.exclude(item_id=self.instance.pk or 0)
+                     .filter(any_iexact("serial_number", serials))
+                     .select_related("item__purchase").first())
+            if clash:
+                self.add_error("serials", f"Serial {clash.serial_number} is already recorded on "
+                                          f"{clash.item.item_name} ({clash.item.purchase.reference}).")
+        if quantity and self.instance.pk:
+            problem = self.instance.removable_units_problem(quantity)
+            if problem:
+                self.add_error("quantity", problem)
         self.clean_custom_fields(category=cleaned.get("category"))
         return cleaned
+
+    def save(self, commit=True):
+        item = super().save(commit=commit)
+        if commit:
+            item.sync_units(serials=self.cleaned_data.get("serial_list", []), old_venue_id=self._old_venue_id)
+        return item
+
+
+def any_iexact(field_name: str, values) -> Q:
+    """Q matching any of `values`, ignoring case."""
+    q = Q(pk__in=[])
+    for v in values:
+        q |= Q(**{f"{field_name}__iexact": v})
+    return q
 
 
 class BaseItemFormSet(forms.BaseInlineFormSet):
     def clean(self):
         super().clean()
-        tags = [f.cleaned_data.get("asset_tag") for f in self.forms
-                if f.cleaned_data and not self._should_delete_form(f) and f.cleaned_data.get("asset_tag")]
-        if len(tags) != len(set(tags)):
-            raise ValidationError("Two items have the same asset tag.")
+        seen = {}
+        for f in self.forms:
+            if not f.cleaned_data or self._should_delete_form(f):
+                continue
+            for serial in f.cleaned_data.get("serial_list", []):
+                if serial.lower() in seen:
+                    raise ValidationError(f"Serial number {serial} is listed on two items.")
+                seen[serial.lower()] = True
 
 
 ItemFormSet = inlineformset_factory(
     Purchase, PurchaseItem, form=PurchaseItemForm, formset=BaseItemFormSet,
     extra=0, min_num=1, validate_min=True, can_delete=True,
 )
+
+
+# --------------------------------------------------------------------------
+# Units (one row per physical unit, edited as a grid)
+# --------------------------------------------------------------------------
+class UnitForm(forms.ModelForm):
+    venue_name = forms.CharField(label="Venue", max_length=120, required=False)
+
+    class Meta:
+        model = Asset
+        fields = ("serial_number", "asset_tag", "hostname", "ip_address", "mac_address", "operating_system",
+                  "administered_by", "venue", "rack", "rack_position", "role", "condition", "status",
+                  "last_verified_on", "remarks")
+        widgets = {
+            "last_verified_on": DATE_WIDGET,
+            "operating_system": forms.TextInput(attrs={"list": "os-options"}),
+            "administered_by": forms.TextInput(attrs={"list": "admin-options"}),
+            "role": forms.TextInput(attrs={"list": "role-options"}),
+            "rack": forms.TextInput(attrs={"list": "rack-options"}),
+            "remarks": forms.TextInput(),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["venue"].queryset = Venue.objects.all()
+        self.fields["venue"].required = False
+        self.fields["venue"].widget = forms.HiddenInput()
+        self.fields["venue_name"].widget.attrs["list"] = "venue-options"
+        for f in self.fields.values():  # grid cells use the portal's input style
+            css = f.widget.attrs.get("class", "")
+            f.widget.attrs["class"] = (css + " input").strip()
+        if self.instance.venue_id and not self.is_bound:
+            self.initial.setdefault("venue_name", self.instance.venue.name)
+
+    def clean(self):
+        cleaned = super().clean()
+        name = (cleaned.get("venue_name") or "").strip()
+        venue = Venue.get_or_create_by_name(name)[0] if name else None
+        cleaned["venue"] = venue
+        self.instance.venue = venue
+        return cleaned
+
+
+class BaseUnitFormSet(forms.BaseModelFormSet):
+    def clean(self):
+        super().clean()
+        kept = [f for f in self.forms if not self._should_delete_form(f)]
+        if not kept:
+            raise ValidationError("An item needs at least one unit. To remove the whole item, edit the invoice.")
+        for field, label in (("serial_number", "Serial number"), ("asset_tag", "Asset tag")):
+            seen = set()
+            for f in kept:
+                value = (f.cleaned_data.get(field) or "").strip().lower() if f.cleaned_data else ""
+                if value:
+                    if value in seen:
+                        raise ValidationError(f"{label} {f.cleaned_data[field]} is entered on two units.")
+                    seen.add(value)
+
+
+UnitFormSet = forms.modelformset_factory(Asset, form=UnitForm, formset=BaseUnitFormSet, extra=0, can_delete=True)

@@ -23,16 +23,20 @@ def build_items_xlsx(f, user) -> bytes:
     items = (f.items(user)
              .select_related("purchase__vendor", "purchase__owner", "purchase__created_by", "category",
                              "item_type", "funding_source", "venue")
+             .prefetch_related("units")
              .order_by("-purchase__purchase_date", "purchase_id", "id"))
     inv_fields = list(CustomField.objects.filter(applies_to=CustomField.AppliesTo.PURCHASE).order_by("sort_order", "label"))
     item_fields = list(CustomField.objects.filter(applies_to=CustomField.AppliesTo.ITEM).order_by("sort_order", "label"))
 
     columns = [
         # (header, width, number format, getter)
+        ("Record type", 14, None, lambda i: i.purchase.get_kind_display()),
         ("Invoice number", 18, None, lambda i: i.purchase.invoice_number),
-        ("Vendor", 26, None, lambda i: i.purchase.vendor.name),
-        ("Vendor GSTIN", 17, None, lambda i: i.purchase.vendor.gstin),
+        ("Invoice date", 13, "DD-MM-YYYY", lambda i: i.purchase.invoice_date),
+        ("Vendor", 26, None, lambda i: i.purchase.vendor.name if i.purchase.vendor_id else ""),
+        ("Vendor GSTIN", 17, None, lambda i: i.purchase.vendor.gstin if i.purchase.vendor_id else ""),
         ("Order / PO number", 16, None, lambda i: i.purchase.order_number),
+        ("PO date", 13, "DD-MM-YYYY", lambda i: i.purchase.order_date),
         ("Purchase date", 13, "DD-MM-YYYY", lambda i: i.purchase.purchase_date),
         ("Delivery date", 13, "DD-MM-YYYY", lambda i: i.purchase.delivery_date),
         ("Bill amount (₹)", 15, "#,##0.00", lambda i: i.purchase.bill_amount),
@@ -51,10 +55,18 @@ def build_items_xlsx(f, user) -> bytes:
         ("Project / grant no.", 20, None, lambda i: i.project_number),
         ("PI name", 18, None, lambda i: i.principal_investigator),
         ("Venue", 16, None, lambda i: i.venue.name if i.venue_id else ""),
-        ("Serial numbers", 22, None, lambda i: ", ".join(i.serial_number_list)),
-        ("Asset tag", 13, None, lambda i: i.asset_tag),
+        ("Serial numbers", 22, None, lambda i: ", ".join(u.serial_number for u in i.units.all() if u.serial_number)),
+        ("Asset tags", 16, None, lambda i: ", ".join(u.asset_tag for u in i.units.all() if u.asset_tag)),
         ("Warranty end date", 15, "DD-MM-YYYY", lambda i: i.warranty_end_date),
-        ("Status", 14, None, lambda i: i.get_status_display()),
+        ("Warranty type", 16, None, lambda i: i.warranty_type),
+        ("Units working", 10, "0", lambda i: sum(1 for u in i.units.all() if u.condition == "WORKING")),
+        ("CPU", 22, None, lambda i: i.cpu),
+        ("RAM (GB per unit)", 10, "0", lambda i: i.ram_gb),
+        ("GPU model", 18, None, lambda i: i.gpu_model),
+        ("GPUs per unit", 9, "0", lambda i: i.gpus_per_unit),
+        ("Storage", 22, None, lambda i: i.storage),
+        ("Other specifications", 26, None, lambda i: i.specifications),
+        ("Expansion options", 24, None, lambda i: i.expansion_notes),
         ("Item remarks", 24, None, lambda i: i.remarks),
     ]
     columns += [(cf.label, 16, None, (lambda i, k=cf.key: _cf_value(i.extra.get(k)))) for cf in item_fields]
@@ -90,7 +102,8 @@ def build_items_xlsx(f, user) -> bytes:
             ("Rows (items)", r - 1)]
     rows += f.describe() or [("Filters", "None: all records you can see")]
     rows.append(("Note", "One row per item. Invoice columns repeat for each item on the same invoice, "
-                         "so add up 'Bill amount' per invoice, not per row."))
+                         "so add up 'Bill amount' per invoice, not per row. For one row per unit (IP, OS, "
+                         "location, condition), export the Asset register."))
     for i, (k, v) in enumerate(rows, start=1):
         info.cell(row=i, column=1, value=k).font = Font(bold=True)
         info.cell(row=i, column=2, value=v)

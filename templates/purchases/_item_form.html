@@ -5,7 +5,8 @@
      data-funding="{{ f.funding_source.value|default_if_none:'' }}"
      data-name="{{ f.item_name.value|default_if_none:'' }}"
      data-deleted="{% if f.DELETE.value %}true{% else %}false{% endif %}"
-     data-more="{% if f.serial_numbers.errors or f.asset_tag.errors or f.status.errors or f.remarks.errors %}true{% else %}false{% endif %}">
+     data-more="{% if f.remarks.errors or f.remarks.value %}true{% else %}false{% endif %}"
+     data-specs="{% if f.has_spec_values %}true{% else %}false{% endif %}">
   {% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
   <input type="checkbox" name="{{ f.prefix }}-DELETE" x-model="deleted" hidden>
 
@@ -73,7 +74,9 @@
     </div>
 
     <div class="grid grid-4" style="margin-top:14px">
+      {% include "partials/field.html" with field=f.serials class="span-2" hide_help=True label="Serial numbers / service tags (one per line)" %}
       {% include "partials/field.html" with field=f.warranty_end_date label="Warranty ends on" %}
+      {% include "partials/field.html" with field=f.warranty_type hide_help=True %}
       {% for bf, cf in f.extra_bound_fields %}
         <div x-show="showField('{{ cf.key }}')">
           {% include "partials/field.html" with field=bf label=cf.label %}
@@ -82,13 +85,25 @@
       {% endfor %}
     </div>
 
-    <button type="button" class="btn btn-ghost btn-sm more-toggle" @click="more = !more"
-            x-text="more ? 'Hide extra details' : 'More details: serial numbers, asset tag, status, remarks'"></button>
-    <div class="grid grid-4 reveal" x-show="more" x-cloak style="margin-top:10px">
-      {% include "partials/field.html" with field=f.serial_numbers class="span-2" hide_help=True label="Serial numbers (one per line)" %}
-      {% include "partials/field.html" with field=f.remarks class="span-2" label="Remarks for this item" %}
-      {% include "partials/field.html" with field=f.asset_tag %}
-      {% include "partials/field.html" with field=f.status %}
+    {# Hardware specification: shown for categories that ask for it, or on request #}
+    <div class="grid grid-4 reveal" x-show="wantsSpecs || specs" x-cloak style="margin-top:14px">
+      <div class="section-label">Hardware specification (per unit)</div>
+      {% include "partials/field.html" with field=f.cpu class="span-2" %}
+      {% include "partials/field.html" with field=f.ram_gb hide_help=True %}
+      {% include "partials/field.html" with field=f.gpus_per_unit hide_help=True %}
+      {% include "partials/field.html" with field=f.gpu_model class="span-2" %}
+      {% include "partials/field.html" with field=f.storage class="span-2" %}
+      {% include "partials/field.html" with field=f.specifications class="span-2" %}
+      {% include "partials/field.html" with field=f.expansion_notes class="span-2" hide_help=True label="Expansion / upgrade options" %}
     </div>
+
+    <div class="item-toggles">
+      <button type="button" class="btn btn-ghost btn-sm more-toggle" x-show="!wantsSpecs && !specs" @click="specs = true">+ Hardware specification</button>
+      <button type="button" class="btn btn-ghost btn-sm more-toggle" @click="more = !more" x-text="more ? 'Hide remarks' : '+ Remarks'"></button>
+    </div>
+    <div class="grid grid-2 reveal" x-show="more" x-cloak style="margin-top:10px">
+      {% include "partials/field.html" with field=f.remarks class="span-all" label="Remarks for this item" %}
+    </div>
+    <p class="small muted" style="margin:10px 0 0">Asset tags, IP addresses, OS, who administers it, rack position and condition are recorded per unit: use <strong>Edit units</strong> on the invoice page after saving.</p>
   </div>
 </div>

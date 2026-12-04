@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load portal_tags %}
+{% block title %}Asset register{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% if user.can_view_all_records %}Department inventory{% else %}Your equipment{% endif %}</div>
+    <h1>Asset register</h1>
+    <p>Every physical unit: where it is, who looks after it and whether it works. {{ page.paginator.count }} unit{{ page.paginator.count|pluralize }}{% if f.is_filtered %} match your filters{% endif %}.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" hx-boost="false" href="{% url 'assets:export' %}?{{ querystring }}" title="Download what's shown as Excel">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
+    <a class="btn btn-primary" href="{% url 'purchases:create' %}?kind=EXISTING">{% include "partials/icon.html" with name="plus" %} Add existing asset</a>
+  </div>
+</div>
+
+<div class="condition-strip stagger">
+  {% for value, label, n in condition_counts %}
+  <a href="?{{ querystring_without_condition }}{% if f.condition != value %}&amp;condition={{ value }}{% endif %}" style="--i:{{ forloop.counter0 }}"
+     class="{% if f.condition == value %}is-active{% endif %}">
+    <span class="badge {{ value|condition_class }}">{{ label }}</span>
+    <div class="n" data-count="{{ n }}">{{ n }}</div>
+  </a>
+  {% endfor %}
+</div>
+
+<section class="card" style="margin-top:20px">
+  <form method="get" class="filters filters-bar">
+    <div class="field"><label for="q">Search</label>
+      <input type="search" id="q" name="q" value="{{ f.q }}" placeholder="Serial, tag, IP, hostname, OS, person…"></div>
+    {% include "partials/multiselect.html" with name="category" label="Category" all_label="All categories" plural="categories" options=categories chosen=f.category %}
+    <div class="field"><label for="f-condition">Condition</label>
+      <select id="f-condition" name="condition" onchange="this.form.requestSubmit()"><option value="">Any condition</option>
+        {% for v, l in conditions %}<option value="{{ v }}" {% if f.condition == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-status">Status</label>
+      <select id="f-status" name="status" onchange="this.form.requestSubmit()">
+        {% for v, l in f.STATUS_CHOICES %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-venue">Venue</label>
+      <select id="f-venue" name="venue" onchange="this.form.requestSubmit()"><option value="">Anywhere</option>
+        {% for v in venues %}<option value="{{ v.id }}" {% if f.venue == v.id %}selected{% endif %}>{{ v.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-warranty">Warranty</label>
+      <select id="f-warranty" name="warranty" onchange="this.form.requestSubmit()">
+        {% for v, l in f.WARRANTY_CHOICES %}<option value="{{ v }}" {% if f.warranty == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="actions">
+      <button class="btn" type="submit">{% include "partials/icon.html" with name="search" %} Apply</button>
+      {% if f.is_filtered %}<a class="btn btn-ghost" href="{% url 'assets:register' %}">Clear</a>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  {% if page.object_list %}
+  <div class="table-wrap" style="margin-top:-22px">
+    <table class="table">
+      <thead><tr><th>Item</th><th>Serial / tag</th><th>Network &amp; OS</th><th>Administered by</th><th>Location</th><th>Condition</th><th>Warranty</th></tr></thead>
+      <tbody class="stagger">
+      {% for u in page.object_list %}
+        <tr style="--i: {{ forloop.counter0 }}" class="{% if u.status == 'DISPOSED' or u.status == 'TRANSFERRED' %}row-faded{% endif %}">
+          <td><a class="row-link" href="{% url 'purchases:units' u.item.purchase_id u.item_id %}"><strong>{{ u.item.item_name }}</strong></a>
+            <div class="small muted">{{ u.item.category.name }} › {{ u.item.item_type.name }}</div>
+            {% if u.item.spec_summary %}<div class="small muted">{{ u.item.spec_summary }}</div>{% endif %}</td>
+          <td><span class="mono">{{ u.serial_number|default:"—" }}</span>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>
+          <td>{% if u.hostname %}<div>{{ u.hostname }}</div>{% endif %}
+            {% if u.ip_address %}<div class="small mono">{{ u.ip_address }}</div>{% endif %}
+            {% if u.operating_system %}<div class="small muted">{{ u.operating_system }}</div>{% endif %}
+            {% if not u.hostname and not u.ip_address and not u.operating_system %}<span class="muted">—</span>{% endif %}</td>
+          <td>{{ u.administered_by|default:"—" }}{% if user.can_view_all_records %}<div class="small muted">Bought by {{ u.item.purchase.owner.full_name }}</div>{% endif %}</td>
+          <td>{{ u.location|default:"—" }}{% if u.role %}<div class="small muted">{{ u.role }}</div>{% endif %}</td>
+          <td><span class="badge {{ u.condition|condition_class }}">{{ u.get_condition_display }}</span>
+            {% if u.status != 'IN_USE' %}<div class="small muted">{{ u.get_status_display }}</div>{% endif %}
+            {% if u.last_verified_on %}<div class="small muted">Verified {{ u.last_verified_on|date:"M Y" }}</div>{% endif %}</td>
+          <td class="nowrap">{% with w=u.item.warranty_state %}{% if w %}<span class="badge {{ w|warranty_class }}">{% if w == "expired" %}Ended{% else %}Until{% endif %} {{ u.item.warranty_end_date|date:"M Y" }}</span>
+            {% if u.item.warranty_type %}<div class="small muted">{{ u.item.warranty_type }}</div>{% endif %}{% else %}<span class="muted">—</span>{% endif %}{% endwith %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="pagination" style="margin-top:34px">
+    <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    <span class="actions">
+      {% if page.has_previous %}<a class="btn btn-sm" href="?{{ querystring }}&page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+      {% if page.has_next %}<a class="btn btn-sm" href="?{{ querystring }}&page={{ page.next_page_number }}">Next →</a>{% endif %}
+    </span>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon">{% include "partials/icon.html" with name="server" %}</div>
+    <h2>{% if f.is_filtered %}No units match{% else %}No equipment recorded yet{% endif %}</h2>
+    <p>{% if f.is_filtered %}Try different filters.{% else %}Units appear here when purchases are recorded. For equipment bought earlier, add it as an existing asset.{% endif %}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% comment %}
+  Multi-select filter: a button that opens a checkbox list with search, Select all / Clear, Apply.
+  Checked boxes submit as repeated params (?category=1&category=3).
+{% endcomment %}
+<div class="field ms" x-data="multiSelect" data-all-label="{{ all_label }}" data-plural="{{ plural }}"
+     @click.outside="cancel()" @keydown.escape.stop="cancel()">
+  <label id="ms-{{ name }}-label">{{ label }}</label>
+  <button type="button" class="ms-trigger" :class="{ 'has-value': selected.length, open }" @click="toggle()"
+          aria-haspopup="listbox" :aria-expanded="open" aria-labelledby="ms-{{ name }}-label">
+    <span class="ms-text" x-text="summary">{% if chosen %}{{ chosen|length }} selected{% else %}{{ all_label }}{% endif %}</span>
+    <span class="ms-count" x-show="selected.length > 1" x-text="selected.length" x-cloak></span>
+    <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  <div class="ms-panel" x-show="open" x-cloak role="listbox" aria-multiselectable="true"
+       x-transition:enter="t-enter" x-transition:enter-start="t-from" x-transition:enter-end="t-to"
+       x-transition:leave="t-leave" x-transition:leave-start="t-to" x-transition:leave-end="t-from">
+    {% if options|length > 6 %}
+    <div class="ms-search"><input type="search" x-model="search" x-ref="search" placeholder="Search {{ plural }}…" aria-label="Search {{ plural }}"></div>
+    {% endif %}
+    <div class="ms-actions">
+      <button type="button" class="link" @click="selectAll()">Select all</button>
+      <button type="button" class="link" @click="selected = []">Clear</button>
+    </div>
+    <div class="ms-options">
+      {% for o in options %}
+      <label class="ms-option" data-label="{{ o.name }}" x-show="matches($el)">
+        <input type="checkbox" name="{{ name }}" value="{{ o.id }}" x-model="selected" {% if o.id in chosen %}checked{% endif %}>
+        <span class="ms-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span>
+        <span>{{ o.name }}</span>
+      </label>
+      {% endfor %}
+      <div class="ms-empty" x-show="noMatches" x-cloak>No matches</div>
+    </div>
+    <div class="ms-foot">
+      <span class="muted small" x-text="selected.length ? selected.length + ' selected' : 'None selected = all'"></span>
+      <button type="button" class="btn btn-primary btn-sm" @click="apply()">Apply</button>
+    </div>
+  </div>
+</div>

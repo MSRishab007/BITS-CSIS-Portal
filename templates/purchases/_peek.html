@@ -1,13 +1,13 @@
 {% load portal_tags %}
 <div class="peek-head">
   <div>
-    <div class="eyebrow">Invoice</div>
-    <h2 class="mono" style="font-size:1.25rem">{{ purchase.invoice_number }}</h2>
-    <p class="muted small" style="margin:4px 0 0">{{ purchase.vendor }} · {{ purchase.purchase_date|date:"d M Y" }}</p>
+    <div class="eyebrow">{% if purchase.is_existing %}Existing asset{% else %}Invoice{% endif %}</div>
+    <h2 class="{% if purchase.invoice_number %}mono{% endif %}" style="font-size:1.25rem">{{ purchase.reference }}</h2>
+    <p class="muted small" style="margin:4px 0 0">{{ purchase.vendor|default:"No vendor recorded" }}{% if purchase.purchase_date %} · {{ purchase.purchase_date|date:"d M Y" }}{% endif %}</p>
   </div>
 </div>
 <div class="peek-amount">
-  <div><div class="muted small">Bill amount</div><div class="peek-big">₹{{ purchase.bill_amount|inr }}</div></div>
+  <div><div class="muted small">Bill amount</div><div class="peek-big">{{ purchase.bill_amount|rupees }}</div></div>
   {% if purchase.bill_file %}<a class="btn btn-sm" href="{% url 'purchases:bill' purchase.pk %}" target="_blank">{% include "partials/icon.html" with name="file" %} View bill</a>{% endif %}
 </div>
 <dl class="meta peek-meta">
@@ -22,7 +22,8 @@
   <li style="--i: {{ forloop.counter0 }}">
     <div><strong>{{ it.item_name }}</strong>
       <div class="small muted">{{ it.category.name }} › {{ it.item_type.name }} · {{ it.funding_source.name }}{% if it.venue %} · {{ it.venue.name }}{% endif %}</div>
-      {% if it.warranty_end_date %}<div class="small muted">Warranty until {{ it.warranty_end_date|date:"d M Y" }}</div>{% endif %}</div>
+      {% if it.spec_summary %}<div class="small muted">{{ it.spec_summary }}</div>{% endif %}
+      {% if it.warranty_end_date %}<div class="small muted">{{ it.warranty_type|default:"Warranty" }} {% if it.warranty_state == "expired" %}ended{% else %}until{% endif %} {{ it.warranty_end_date|date:"d M Y" }}</div>{% endif %}</div>
     <div class="right nowrap"><div class="num">× {{ it.quantity }}</div>{% if it.amount is not None %}<div class="small muted num">₹{{ it.amount|inr }}</div>{% endif %}</div>
   </li>
   {% endfor %}

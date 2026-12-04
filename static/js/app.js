@@ -299,6 +299,66 @@
       groupStart(i) { return i === 0 || this.results[i - 1].group !== this.results[i].group; },
     }));
 
+    // Multi-select filter (checkbox list in a popover).
+    Alpine.data("multiSelect", () => ({
+      open: false, search: "", selected: [], initial: [], labels: {}, allLabel: "", plural: "",
+      init() {
+        // Read settings here: inside getters $el is the element being rendered, not the root.
+        this.allLabel = this.$el.dataset.allLabel;
+        this.plural = this.$el.dataset.plural;
+        this.$el.querySelectorAll(".ms-option").forEach((o) => {
+          const box = o.querySelector("input");
+          this.labels[box.value] = o.dataset.label;
+          if (box.checked) this.selected.push(box.value);
+        });
+        this.initial = [...this.selected];
+      },
+      get summary() {
+        const n = this.selected.length;
+        if (!n) return this.allLabel;
+        if (n === 1) return this.labels[this.selected[0]];
+        if (n === Object.keys(this.labels).length) return "All " + this.plural;
+        return `${n} ${this.plural}`;
+      },
+      toggle() {
+        if (this.open) return this.cancel();
+        this.open = true;
+        this.$nextTick(() => this.$refs.search?.focus());
+      },
+      matches(el) { return !this.search || el.dataset.label.toLowerCase().includes(this.search.toLowerCase()); },
+      get noMatches() { return this.search && !Object.values(this.labels).some((l) => l.toLowerCase().includes(this.search.toLowerCase())); },
+      selectAll() { this.selected = Object.keys(this.labels); },
+      cancel() {   // closing without Apply puts the ticks back as they were
+        if (!this.open) return;
+        this.selected = [...this.initial]; this.open = false; this.search = "";
+      },
+      apply() {
+        this.initial = [...this.selected]; this.open = false; this.search = "";
+        this.$nextTick(() => this.$el.closest("form").requestSubmit());
+      },
+    }));
+
+    // Units grid: copy the first row's value down a column; mark all verified.
+    Alpine.data("unitGrid", () => ({
+      submitting: false,
+      cells(field) {
+        return [...this.$root.querySelectorAll(`tbody [name^="units-"][name$="-${field}"]`)]
+          .filter((el) => !el.closest("tr").classList.contains("is-deleted"));
+      },
+      fill(field) {
+        const [first, ...rest] = this.cells(field);
+        if (!first) return;
+        rest.forEach((el, i) => {
+          el.value = first.value;
+          el.animate([{ background: "var(--accent-soft)" }, { background: "transparent" }],
+                     { duration: 600, delay: i * 25, easing: "ease-out" });
+        });
+      },
+      verifyAll() {
+        this.cells("last_verified_on").forEach((el) => { el.value = this.$root.dataset.today; });
+      },
+    }));
+
     // Row action menu (⋯). Positioned against the window so table scrolling can't clip it.
     Alpine.data("menu", () => ({
       o: false, x: 0, y: 0,

@@ -29,13 +29,15 @@
       {% for p in page.object_list %}
         <tr style="--i: {{ forloop.counter0 }}" class="clickable" :class="openId === {{ p.pk }} && 'is-open'"
             @click="if (!$event.target.closest('a')) show({{ p.pk }}, '{% url 'purchases:peek' p.pk %}')">
-          <td class="nowrap muted">{{ p.purchase_date|date:"d M Y" }}</td>
-          <td><a class="row-link mono" href="{% url 'purchases:detail' p.pk %}">{{ p.invoice_number }}</a>
+          <td class="nowrap muted">{{ p.purchase_date|date:"d M Y"|default:"—" }}</td>
+          <td>{% if p.is_existing and not p.invoice_number %}<a class="row-link" href="{% url 'purchases:detail' p.pk %}">Existing asset</a>
+            {% else %}<a class="row-link mono" href="{% url 'purchases:detail' p.pk %}">{{ p.invoice_number }}</a>{% endif %}
+            {% if p.is_existing %}<span class="badge">No bill</span>{% endif %}
             {% if p.order_number %}<div class="small muted">PO {{ p.order_number }}</div>{% endif %}</td>
-          <td>{{ p.vendor }}</td>
+          <td>{{ p.vendor|default:"—" }}</td>
           {% if user.can_view_all_records %}<td>{{ p.owner.full_name }}</td>{% endif %}
           <td class="right">{{ p.item_count }}</td>
-          <td class="right nowrap">₹{{ p.bill_amount|inr }}</td>
+          <td class="right nowrap">{{ p.bill_amount|rupees }}</td>
           <td class="right">{% if p.bill_file %}<a href="{% url 'purchases:bill' p.pk %}" target="_blank" title="View bill" class="badge badge-accent">Bill</a>{% endif %}</td>
         </tr>
       {% endfor %}

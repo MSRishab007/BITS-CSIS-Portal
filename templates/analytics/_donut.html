@@ -25,7 +25,7 @@
       {% for s in segs %}
       <li :class="hot === {{ s.i }} && 'hot'" @mouseenter="hot = {{ s.i }}" @mouseleave="hot = null">
         <span class="sw" style="background: {{ s.color }}"></span>
-        {% if param and s.id %}<a href="?{{ querystring }}&amp;{{ param }}={{ s.id }}" title="Filter by {{ s.label }}">{{ s.label }}</a>{% else %}<span>{{ s.label }}</span>{% endif %}
+        {% if param and s.id %}<a href="?{% drill_qs f param s.id %}" title="Filter by {{ s.label }}">{{ s.label }}</a>{% else %}<span>{{ s.label }}</span>{% endif %}
         <span class="pct">{{ s.share }}%</span>
         <span class="amt">{{ s.value|inr_compact }}</span>
       </li>

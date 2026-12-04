@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load portal_tags %}
-{% block title %}{{ purchase.invoice_number }}{% endblock %}
+{% block title %}{{ purchase.reference }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <div class="eyebrow">Invoice</div>
-    <h1 class="mono">{{ purchase.invoice_number }}</h1>
-    <p>{{ purchase.vendor }} · {{ purchase.purchase_date|date:"d M Y" }}{% if user.can_view_all_records %} · {{ purchase.owner.full_name }}{% endif %}</p>
+    <div class="eyebrow">{% if purchase.is_existing %}Existing asset record{% else %}Invoice{% endif %}</div>
+    <h1 class="{% if purchase.invoice_number %}mono{% endif %}">{{ purchase.reference }}</h1>
+    <p>{{ purchase.vendor|default:"No vendor recorded" }}{% if purchase.purchase_date %} · {{ purchase.purchase_date|date:"d M Y" }}{% endif %}{% if user.can_view_all_records %} · {{ purchase.owner.full_name }}{% endif %}</p>
   </div>
   <div class="actions">
     {% if purchase.bill_file %}<a class="btn" href="{% url 'purchases:bill' purchase.pk %}" target="_blank">{% include "partials/icon.html" with name="file" %} View bill</a>{% endif %}
@@ -14,27 +14,31 @@
       <a class="btn" href="{% url 'purchases:add_items' purchase.pk %}">{% include "partials/icon.html" with name="plus" %} Add items</a>
       <a class="btn btn-primary" href="{% url 'purchases:edit' purchase.pk %}">{% include "partials/icon.html" with name="edit" %} Edit</a>
       {% include "partials/menu_open.html" %}
-        <a class="menu-item" hx-boost="false" href="{% url 'purchases:export' %}?period=all&amp;q={{ purchase.invoice_number|urlencode }}">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
-        <div class="menu-sep"></div>
-        <a class="menu-item danger" href="{% url 'purchases:delete' purchase.pk %}">{% include "partials/icon.html" with name="trash" %} Delete invoice</a>
+        {% if purchase.invoice_number %}<a class="menu-item" hx-boost="false" href="{% url 'purchases:export' %}?period=all&amp;q={{ purchase.invoice_number|urlencode }}">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
+        <div class="menu-sep"></div>{% endif %}
+        <a class="menu-item danger" href="{% url 'purchases:delete' purchase.pk %}">{% include "partials/icon.html" with name="trash" %} Delete {% if purchase.is_existing %}record{% else %}invoice{% endif %}</a>
       {% include "partials/menu_close.html" %}
     {% endif %}
   </div>
 </div>
 
 <div class="stats stagger">
-  <div class="card stat accent tilt" style="--i:0"><span class="glare"></span><div class="stat-label depth-1">Bill amount</div><div class="stat-value depth-2">₹{{ purchase.bill_amount|inr }}</div>
+  <div class="card stat accent tilt" style="--i:0"><span class="glare"></span><div class="stat-label depth-1">Bill amount</div><div class="stat-value depth-2">{{ purchase.bill_amount|rupees }}</div>
     <div class="stat-note">Items total ₹{{ purchase.items_total|inr }}</div></div>
   <div class="card stat tilt" style="--i:1"><span class="glare"></span><div class="stat-label depth-1">Items</div><div class="stat-value depth-2" data-count="{{ items|length }}">{{ items|length }}</div></div>
-  <div class="card stat tilt" style="--i:2"><span class="glare"></span><div class="stat-label depth-1">Delivered</div><div class="stat-value depth-2" style="font-size:1.25rem;margin-top:12px">{{ purchase.delivery_date|date:"d M Y"|default:"—" }}</div></div>
+  <div class="card stat tilt" style="--i:2"><span class="glare"></span><div class="stat-label depth-1">Units</div><div class="stat-value depth-2" data-count="{{ unit_total }}">{{ unit_total }}</div>
+    {% if units_attention %}<div class="stat-note">{{ units_attention }} need{{ units_attention|pluralize:"s," }} attention</div>{% endif %}</div>
+  <div class="card stat tilt" style="--i:3"><span class="glare"></span><div class="stat-label depth-1">Delivered</div><div class="stat-value depth-2" style="font-size:1.25rem;margin-top:12px">{{ purchase.delivery_date|date:"d M Y"|default:"—" }}</div></div>
 </div>
 
 <section class="card">
-  <div class="card-head"><h2>Invoice details</h2></div>
+  <div class="card-head"><h2>{% if purchase.is_existing %}Record details{% else %}Invoice details{% endif %}</h2>
+    {% if purchase.is_existing %}<span class="badge">No bill on file</span>{% endif %}</div>
   <dl class="meta">
-    <div><dt>Vendor</dt><dd>{{ purchase.vendor }}{% if purchase.vendor.gstin %}<div class="small muted">GSTIN {{ purchase.vendor.gstin }}</div>{% endif %}</dd></div>
-    <div><dt>Order / PO no.</dt><dd>{{ purchase.order_number|default:"—" }}</dd></div>
-    <div><dt>Purchase date</dt><dd>{{ purchase.purchase_date|date:"d M Y" }}</dd></div>
+    <div><dt>Vendor</dt><dd>{{ purchase.vendor|default:"—" }}{% if purchase.vendor.gstin %}<div class="small muted">GSTIN {{ purchase.vendor.gstin }}</div>{% endif %}</dd></div>
+    <div><dt>Invoice</dt><dd>{{ purchase.invoice_number|default:"—" }}{% if purchase.invoice_date %}<div class="small muted">dated {{ purchase.invoice_date|date:"d M Y" }}</div>{% endif %}</dd></div>
+    <div><dt>Order / PO no.</dt><dd>{{ purchase.order_number|default:"—" }}{% if purchase.order_date %}<div class="small muted">dated {{ purchase.order_date|date:"d M Y" }}</div>{% endif %}</dd></div>
+    <div><dt>Purchase date</dt><dd>{{ purchase.purchase_date|date:"d M Y"|default:"—" }}</dd></div>
     <div><dt>Purchased by</dt><dd>{{ purchase.owner.full_name }}</dd></div>
     <div><dt>Recorded</dt><dd>{{ purchase.created_at|date:"d M Y, H:i" }}<div class="small muted">by {{ purchase.created_by.full_name|default:"—" }}</div></dd></div>
     <div><dt>Last changed</dt><dd>{% if last_change %}{{ last_change.when|date:"d M Y, H:i" }}<div class="small muted">by {{ last_change.who.full_name|default:"System" }}</div>{% else %}{{ purchase.updated_at|date:"d M Y, H:i" }}{% endif %}</dd></div>
@@ -45,31 +49,54 @@
   {% if purchase.remarks %}<p style="margin:18px 0 0"><span class="muted small">Remarks</span><br>{{ purchase.remarks|linebreaksbr }}</p>{% endif %}
 </section>
 
-<section class="card">
-  <div class="card-head"><h2>Items</h2></div>
-  <div class="table-wrap">
-    <table class="table">
-      <thead><tr><th>Item</th><th>Category</th><th class="right">Qty</th><th class="right">Amount</th><th>Funding</th><th>Venue</th><th>Warranty</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for it in items %}
-        <tr>
-          <td><strong>{{ it.item_name }}</strong>
-            {% if it.serial_number_list %}<div class="small muted mono">{{ it.serial_number_list|join:", " }}</div>{% endif %}
-            {% if it.asset_tag %}<div class="small muted">Tag {{ it.asset_tag }}</div>{% endif %}
-            {% for key, value in it.extra.items %}<div class="small muted">{% with cf=custom|get_item:key %}{{ cf.label|default:key }}{% endwith %}: {% if value is True %}Yes{% elif value is False %}No{% else %}{{ value }}{% endif %}</div>{% endfor %}
-            {% if it.remarks %}<div class="small" style="margin-top:4px">{{ it.remarks }}</div>{% endif %}</td>
-          <td>{{ it.category }}<div class="small muted">{{ it.item_type.name }}</div></td>
-          <td class="right">{{ it.quantity }}</td>
-          <td class="right nowrap">{% if it.amount is not None %}₹{{ it.amount|inr }}{% else %}—{% endif %}</td>
-          <td>{{ it.funding_source }}{% if it.project_number %}<div class="small muted">{{ it.project_number }}{% if it.principal_investigator %} · {{ it.principal_investigator }}{% endif %}</div>{% endif %}</td>
-          <td>{{ it.venue|default:"—" }}</td>
-          <td class="nowrap">{% if it.warranty_end_date %}{{ it.warranty_end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
-          <td><span class="badge {% if it.status == 'IN_USE' %}badge-ok{% elif it.status == 'REPAIR' %}badge-warn{% elif it.status == 'DISPOSED' %}badge-error{% endif %}">{{ it.get_status_display }}</span></td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+<section class="card card-flush">
+  <div class="card-head"><div><h2>Items &amp; units</h2><p>Each unit has its own serial number, IP, location and condition.</p></div></div>
+  {% for it in items %}
+  <article class="item-block" x-data="{ all: false }">
+    <div class="item-block-head">
+      <div>
+        <h3>{{ it.item_name }}</h3>
+        <div class="small muted">{{ it.category }} › {{ it.item_type.name }} · {{ it.funding_source }}{% if it.project_number %} ({{ it.project_number }}{% if it.principal_investigator %}, {{ it.principal_investigator }}{% endif %}){% endif %}</div>
+      </div>
+      <div class="item-block-figures">
+        <span><span class="muted small">Qty</span> <strong class="num">{{ it.quantity }}</strong></span>
+        <span><span class="muted small">Amount</span> <strong class="num">{{ it.amount|rupees }}</strong></span>
+        {% if it.warranty_end_date %}<span class="badge {{ it.warranty_state|warranty_class }}" title="Warranty">{{ it.warranty_type|default:"Warranty" }} {% if it.warranty_state == "expired" %}ended{% else %}until{% endif %} {{ it.warranty_end_date|date:"d M Y" }}</span>
+        {% else %}<span class="badge">No warranty date</span>{% endif %}
+        <a class="btn btn-sm" href="{% url 'purchases:units' purchase.pk it.pk %}">{% if can_edit %}{% include "partials/icon.html" with name="edit" %} Edit units{% else %}Units{% endif %}</a>
+      </div>
+    </div>
+    {% if it.has_hardware_specs or it.expansion_notes %}
+    <div class="spec-line">
+      {% if it.spec_summary %}<span class="spec-chip">{% include "partials/icon.html" with name="box" %} {{ it.spec_summary }}</span>{% endif %}
+      {% if it.specifications %}<span class="small muted">{{ it.specifications|linebreaksbr }}</span>{% endif %}
+      {% if it.expansion_notes %}<div class="small"><span class="muted">Expansion:</span> {{ it.expansion_notes|linebreaksbr }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% for key, value in it.extra.items %}<div class="small muted spec-line">{% with cf=custom|get_item:key %}{{ cf.label|default:key }}{% endwith %}: {% if value is True %}Yes{% elif value is False %}No{% else %}{{ value }}{% endif %}</div>{% endfor %}
+    {% if it.remarks %}<div class="small spec-line">{{ it.remarks }}</div>{% endif %}
+    <div class="table-wrap">
+      <table class="table table-compact">
+        <thead><tr><th>#</th><th>Serial / tag</th><th>Network</th><th>OS</th><th>Administered by</th><th>Location</th><th>Condition</th><th>Verified</th></tr></thead>
+        <tbody>
+        {% for u in it.units.all %}
+          <tr {% if forloop.counter > 6 %}x-show="all" x-cloak{% endif %} class="{% if u.status == 'DISPOSED' or u.status == 'TRANSFERRED' %}row-faded{% endif %}">
+            <td class="muted num">{{ forloop.counter }}</td>
+            <td><span class="mono">{{ u.serial_number|default:"—" }}</span>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>
+            <td>{% if u.hostname %}<div>{{ u.hostname }}</div>{% endif %}{% if u.ip_address %}<div class="small mono muted">{{ u.ip_address }}</div>{% endif %}{% if not u.hostname and not u.ip_address %}<span class="muted">—</span>{% endif %}</td>
+            <td>{{ u.operating_system|default:"—" }}</td>
+            <td>{{ u.administered_by|default:"—" }}</td>
+            <td>{{ u.location|default:"—" }}{% if u.role %}<div class="small muted">{{ u.role }}</div>{% endif %}</td>
+            <td><span class="badge {{ u.condition|condition_class }}">{{ u.get_condition_display }}</span>{% if u.status != 'IN_USE' %}<div class="small muted">{{ u.get_status_display }}</div>{% endif %}</td>
+            <td class="nowrap muted small">{{ u.last_verified_on|date:"d M Y"|default:"—" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if it.units.all|length > 6 %}<button type="button" class="btn btn-ghost btn-sm show-all" @click="all = !all" x-text="all ? 'Show fewer' : 'Show all {{ it.units.all|length }} units'"></button>{% endif %}
+  </article>
+  {% endfor %}
 </section>
 
 <section class="card">

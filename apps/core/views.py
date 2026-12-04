@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
-from apps.purchases.models import Purchase, PurchaseItem
+from apps.purchases.models import Asset, Purchase, PurchaseItem
 
 
 def csrf_failure(request, reason=""):
@@ -104,16 +104,28 @@ def search_api(request):
                 .filter(Q(invoice_number__icontains=q) | Q(order_number__icontains=q) | Q(vendor__name__icontains=q))
                 .select_related("vendor").order_by("-purchase_date")[:6])
     for p in invoices:
-        results.append({"group": "Invoices", "icon": "receipt", "label": p.invoice_number,
-                        "sub": f"{p.vendor.name} · {p.purchase_date:%d %b %Y} · ₹{inr(p.bill_amount)}",
+        sub = [p.vendor.name if p.vendor_id else "", f"{p.purchase_date:%d %b %Y}" if p.purchase_date else "",
+               f"₹{inr(p.bill_amount)}" if p.bill_amount is not None else ""]
+        results.append({"group": "Invoices", "icon": "receipt", "label": p.reference,
+                        "sub": " · ".join(x for x in sub if x),
                         "url": reverse("purchases:detail", args=[p.pk])})
 
+    units = (Asset.objects.visible_to(user)
+             .filter(Q(serial_number__icontains=q) | Q(asset_tag__icontains=q) | Q(hostname__icontains=q)
+                     | Q(ip_address__icontains=q) | Q(mac_address__icontains=q))
+             .select_related("item", "venue")[:6])
+    for u in units:
+        sub = [u.item.item_name, u.ip_address, u.location]
+        results.append({"group": "Units", "icon": "server", "label": u.label,
+                        "sub": " · ".join(x for x in sub if x),
+                        "url": reverse("purchases:units", args=[u.item.purchase_id, u.item_id])})
+
     items = (PurchaseItem.objects.visible_to(user)
-             .filter(Q(item_name__icontains=q) | Q(serial_numbers__icontains=q) | Q(asset_tag__icontains=q))
+             .filter(Q(item_name__icontains=q) | Q(gpu_model__icontains=q) | Q(cpu__icontains=q))
              .select_related("purchase").order_by("-purchase__purchase_date")[:6])
     for it in items:
         results.append({"group": "Items", "icon": "box", "label": it.item_name,
-                        "sub": f"{it.purchase.invoice_number} · ×{it.quantity}",
+                        "sub": f"{it.purchase.reference} · ×{it.quantity}",
                         "url": reverse("purchases:detail", args=[it.purchase_id])})
 
     vendor_url = reverse("purchases:list")

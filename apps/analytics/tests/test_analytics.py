@@ -110,6 +110,21 @@ class AnalyticsTests(AnalyticsTestBase):
         self.assertEqual(r.context["spend"], Decimal("30000"))
         self.assertContains(r, "Spend on matching items")
 
+    def test_multiple_categories(self):
+        r = self.get(self.hod, period="all", category=[self.gadgets.pk, self.servers.pk])
+        self.assertEqual(r.context["spend"], Decimal("130000"))  # both categories' item amounts
+        r = self.get(self.hod, period="all", category=[self.servers.pk])
+        self.assertEqual(r.context["spend"], Decimal("100000"))
+
+    def test_multiple_funding_and_category_together(self):
+        r = self.get(self.hod, period="all", category=[self.gadgets.pk], funding=[self.dept.pk, self.grant.pk])
+        self.assertEqual(r.context["spend"], Decimal("30000"))
+
+    def test_chart_click_narrows_to_one_category(self):
+        r = self.get(self.hod, period="all", category=[self.gadgets.pk, self.servers.pk])
+        # the donut link for Gadgets keeps the period but selects ONLY Gadgets
+        self.assertContains(r, f'href="?period=all&amp;category={self.gadgets.pk}"')
+
     def test_empty_period(self):
         r = self.get(self.hod, period="custom", **{"from": "2020-01-01", "to": "2020-12-31"})
         self.assertEqual(r.context["invoice_count"], 0)
@@ -152,6 +167,13 @@ class ExportTests(AnalyticsTestBase):
         header, rows, _ = self.export(self.hod)
         gpu = next(r for r in rows if r[header.index("Item")] == "GPU")
         self.assertEqual(gpu[header.index("Rack Position")], "R2-U14")
+
+    def test_export_with_multiple_categories(self):
+        header, rows, about = self.export(self.hod, category=[self.servers.pk, self.gadgets.pk])
+        self.assertEqual(len(rows), 4)
+        header, rows, about = self.export(self.hod, category=[self.servers.pk])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(about["Category"], "Server/GPU Resources")
 
     def test_list_page_has_export_link_with_filters(self):
         self.client.force_login(self.hod)

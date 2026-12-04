@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import views
+from . import asset_views, views
 
 app_name = "purchases"
 
@@ -13,6 +13,7 @@ urlpatterns = [
     path("<int:pk>/peek/", views.purchase_peek, name="peek"),
     path("<int:pk>/add-items/", views.purchase_add_items, name="add_items"),
     path("<int:pk>/delete/", views.purchase_delete, name="delete"),
+    path("<int:pk>/items/<int:item_pk>/units/", asset_views.item_units, name="units"),
     path("<int:pk>/bill/", views.bill_file, name="bill"),
     path("bulk/", views.bulk_upload, name="bulk_upload"),
     path("bulk/confirm/", views.bulk_confirm, name="bulk_confirm"),

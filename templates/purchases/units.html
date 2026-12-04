@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load portal_tags %}
+{% block title %}Units · {{ item.item_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'purchases:detail' purchase.pk %}">{{ purchase.reference }}</a> · Units</div>
+    <h1>{{ item.item_name }}</h1>
+    <p>{{ item.category.name }} › {{ item.item_type.name }} · {{ item.quantity }} unit{{ item.quantity|pluralize }}{% if item.spec_summary %} · {{ item.spec_summary }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-ghost" href="{% url 'purchases:detail' purchase.pk %}">Back</a>
+    {% if can_edit %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <button class="btn" type="submit">{% include "partials/icon.html" with name="plus" %} Add a unit</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post" novalidate x-data="unitGrid" data-today="{{ today|date:'Y-m-d' }}" @submit="submitting = true">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  {% if formset.total_error_count or formset.non_form_errors %}
+    <div class="form-errors">Please fix the highlighted cells.
+      {% if formset.non_form_errors %}<ul>{% for e in formset.non_form_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Each unit</h2>
+        <p>One row per physical unit. Use <span class="fill-down" style="display:inline-grid;cursor:default">{% include "partials/icon.html" with name="fill-down" %}</span> in a heading to copy the first row's value to every row.</p></div>
+      {% if can_edit %}<button type="button" class="btn btn-sm" @click="verifyAll()">{% include "partials/icon.html" with name="shield" %} Mark all verified today</button>{% endif %}
+    </div>
+    <div class="unit-grid-wrap">
+      <table class="unit-grid">
+        <thead><tr>
+          <th>#</th>
+          <th>Serial no. / service tag</th>
+          <th>Asset tag</th>
+          <th>Hostname</th>
+          <th>IP address</th>
+          <th>MAC address</th>
+          <th>Installed OS <button type="button" class="fill-down" title="Copy first row to all" @click="fill('operating_system')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Administered by <button type="button" class="fill-down" title="Copy first row to all" @click="fill('administered_by')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Venue <button type="button" class="fill-down" title="Copy first row to all" @click="fill('venue_name')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Rack <button type="button" class="fill-down" title="Copy first row to all" @click="fill('rack')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Position</th>
+          <th>Role <button type="button" class="fill-down" title="Copy first row to all" @click="fill('role')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Condition <button type="button" class="fill-down" title="Copy first row to all" @click="fill('condition')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Status <button type="button" class="fill-down" title="Copy first row to all" @click="fill('status')">{% include "partials/icon.html" with name="fill-down" %}</button></th>
+          <th>Last verified</th>
+          <th>Remarks</th>
+          <th>Remove</th>
+        </tr></thead>
+        <tbody>
+        {% for f in formset %}
+          <tr x-data="{ del: {% if f.DELETE.value %}true{% else %}false{% endif %} }" :class="del && 'is-deleted'">
+            <td>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<span class="unit-num">{{ forloop.counter }}</span></td>
+            {% for name, width in grid_columns %}
+            {% with bf=f|get_item:name %}
+            <td class="{% if bf.errors %}has-error{% endif %}">
+              <div class="{{ width }}">{{ bf }}</div>
+              {% for e in bf.errors %}<div class="error">{{ e }}</div>{% endfor %}
+            </td>
+            {% endwith %}
+            {% endfor %}
+            <td style="text-align:center"><input type="checkbox" name="{{ f.prefix }}-DELETE" x-model="del" style="width:auto;height:auto" title="Remove this unit"
+                {% if not can_edit %}disabled{% endif %}></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <datalist id="venue-options">{% for v in suggestions.venues %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="os-options">{% for v in suggestions.os %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="admin-options">{% for v in suggestions.admins %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="role-options">{% for v in suggestions.roles %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="rack-options">{% for v in suggestions.racks %}<option value="{{ v }}">{% endfor %}</datalist>
+
+  {% if can_edit %}
+  <div class="save-bar">
+    <div class="totals"><span>Removing a unit lowers the item's quantity. Every change is kept in the history.</span></div>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" :disabled="submitting">
+        {% include "partials/icon.html" with name="check" %} <span x-text="submitting ? 'Saving…' : 'Save units'">Save units</span></button>
+    </div>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

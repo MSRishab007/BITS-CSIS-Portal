@@ -28,6 +28,7 @@
   };
 
   document.addEventListener("alpine:init", () => {
+    Alpine.store("kind", "PURCHASE");   // record type, set by purchaseForm
     // ------------------------------------------------------------------
     Alpine.data("vendorPicker", () => ({
       ...listKeys,
@@ -112,9 +113,15 @@
 
     // ------------------------------------------------------------------
     Alpine.data("purchaseForm", () => ({
-      itemCount: 0, itemsTotal: 0, billAmount: null, submitting: false,
+      itemCount: 0, itemsTotal: 0, billAmount: null, submitting: false, kind: "PURCHASE",
 
-      init() { this.$nextTick(() => this.recalc()); },
+      init() {
+        this.kind = this.$el.dataset.kind || "PURCHASE";
+        // The page heading sits outside this form: share the record type through a store.
+        Alpine.store("kind", this.kind);
+        this.$watch("kind", (v) => Alpine.store("kind", v));
+        this.$nextTick(() => this.recalc());
+      },
       addRow() {
         const total = document.getElementById("id_items-TOTAL_FORMS");
         const index = parseInt(total.value, 10);
@@ -175,7 +182,7 @@
 
     // ------------------------------------------------------------------
     Alpine.data("itemRow", () => ({
-      category: "", type: "", funding: "", name: "", deleted: false, more: false, data: null,
+      category: "", type: "", funding: "", name: "", deleted: false, more: false, specs: false, data: null,
 
       init() {
         const d = this.$el.dataset;
@@ -186,6 +193,7 @@
         this.name = d.name || "";
         this.deleted = d.deleted === "true";
         this.more = d.more === "true";
+        this.specs = d.specs === "true";   // spec values already entered
         this.$watch("category", () => {
           if (!this.types.some((t) => String(t.id) === this.type)) this.type = "";
         });
@@ -194,6 +202,10 @@
       get types() {
         const c = this.data.categories.find((c) => String(c.id) === this.category);
         return c ? c.types : [];
+      },
+      get wantsSpecs() {   // category asks for CPU/RAM/GPU/storage
+        const c = this.data.categories.find((c) => String(c.id) === this.category);
+        return !!(c && c.specs);
       },
       get needsProject() {
         return this.data.project_funding_ids.map(String).includes(this.funding);

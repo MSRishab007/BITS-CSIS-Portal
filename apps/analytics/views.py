@@ -11,13 +11,15 @@ What counts as "spend":
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum, Value
+from django.db.models.functions import Coalesce
+from django.urls import reverse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.purchases.filters import PERIODS, PurchaseFilter, fy_label
-from apps.purchases.models import Purchase, PurchaseItem
+from apps.purchases.models import Asset, Purchase, PurchaseItem
 
 from .charts import donut, monthly, rows
 
@@ -55,13 +57,31 @@ def overview(request):
         by_vendor = rows(items, "purchase__vendor__name", "amount", top_n=TOP_N)
         by_faculty = rows(items, "purchase__owner__full_name", "amount", top_n=TOP_N, id_field="purchase__owner_id")
     else:
-        by_vendor = rows(invoices, "vendor__name", "bill_amount", top_n=TOP_N)
-        by_faculty = rows(invoices, "owner__full_name", "bill_amount", top_n=TOP_N, id_field="owner_id")
+        billed = invoices.filter(bill_amount__isnull=False)  # existing assets without a bill don't count here
+        by_vendor = rows(billed, "vendor__name", "bill_amount", top_n=TOP_N)
+        by_faculty = rows(billed, "owner__full_name", "bill_amount", top_n=TOP_N, id_field="owner_id")
 
-    units_by_status = [
-        {"label": PurchaseItem.Status(row["status"]).label, "status": row["status"], "units": row["u"]}
-        for row in items.values("status").annotate(u=Sum("quantity")).order_by("-u")
+    # ---- units: condition and compute capacity -------------------------
+    units = Asset.objects.filter(item__in=items.values("pk"))
+    in_service = units.in_service()
+    condition_counts = dict(in_service.values_list("condition").annotate(n=Count("pk")))
+    register = reverse("assets:register")
+    units_by_condition = [
+        {"value": value, "label": label, "units": condition_counts.get(value, 0),
+         "url": f"{register}?condition={value}"}
+        for value, label in Asset.Condition.choices if condition_counts.get(value)
     ]
+    retired = units.count() - in_service.count()
+    gpus = list(in_service.exclude(item__gpu_model="")
+                .values("item__gpu_model")
+                .annotate(gpus=Sum(Coalesce("item__gpus_per_unit", Value(1))), machines=Count("pk"))
+                .order_by("-gpus"))
+    capacity = {
+        "gpus": gpus,
+        "gpu_total": sum(g["gpus"] for g in gpus),
+        "ram_tb": (in_service.aggregate(r=Sum("item__ram_gb"))["r"] or 0) / 1024,
+        "machines": in_service.filter(item__category__has_hardware_specs=True).count(),
+    }
 
     warranty_items = PurchaseItem.objects.visible_to(user)
     if f.owner:
@@ -96,7 +116,9 @@ def overview(request):
         "by_funding": by_funding,
         "by_vendor": by_vendor,
         "by_faculty": by_faculty if user.can_view_all_records else None,
-        "units_by_status": units_by_status,
+        "units_by_condition": units_by_condition,
+        "units_retired": retired,
+        "capacity": capacity,
         "expiring": expiring,
         "expiring_30": warranty_items.warranty_expiring(30).count(),
     })

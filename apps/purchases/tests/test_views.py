@@ -41,13 +41,13 @@ class ViewTestBase(TestCase):
     def item_data(self, i=0, **kw):
         d = {"category": self.gadgets.pk, "item_type": self.keyboard.pk, "item_name": f"Logitech K{i}",
              "quantity": 2, "amount": "1200.00", "funding_source": self.fund.pk, "project_number": "",
-             "principal_investigator": "", "venue": "", "serial_numbers": "", "asset_tag": "",
-             "warranty_end_date": "", "status": "IN_USE", "remarks": ""}
+             "principal_investigator": "", "venue": "", "serials": "", "warranty_end_date": "",
+             "warranty_type": "", "remarks": ""}
         d.update(kw)
         return {f"items-{i}-{k}": v for k, v in d.items()}
 
     def post_data(self, items=1, initial=0, **invoice):
-        data = {"invoice_number": "INV-100", "vendor": "", "vendor_name": "", "order_number": "",
+        data = {"kind": "PURCHASE", "invoice_number": "INV-100", "vendor": "", "vendor_name": "", "order_number": "",
                 "purchase_date": "2026-03-01", "delivery_date": "", "bill_amount": "2400", "remarks": "",
                 "items-TOTAL_FORMS": str(items), "items-INITIAL_FORMS": str(initial),
                 "items-MIN_NUM_FORMS": "1", "items-MAX_NUM_FORMS": "1000"}
@@ -286,7 +286,7 @@ class AccessTests(ViewTestBase):
         self.assertEqual(p.bill_amount, 1500)
         page = self.client.get(reverse("purchases:detail", args=[p.pk]))
         self.assertContains(page, "Change history")
-        self.assertContains(page, "bill amount")
+        self.assertContains(page, "Bill amount (₹)")
 
     def test_delete(self):
         p = self.make_purchase(self.f1, "D-1")
@@ -324,6 +324,19 @@ class AccessTests(ViewTestBase):
         self.assertContains(r, 'class="chip"', count=2)
         self.assertContains(r, "Clear all")
         # removing the search chip keeps the category filter
+        self.assertContains(r, f'href="?period=all&amp;category={self.gadgets.pk}"')
+
+    def test_multi_select_filter_and_chips(self):
+        servers = Category.objects.get(name="Server/GPU Resources")
+        self.make_purchase(self.f1, "M-1")
+        self.client.force_login(self.f1)
+        r = self.client.get(reverse("purchases:list"), {"period": "all", "category": [self.gadgets.pk, servers.pk]})
+        self.assertContains(r, "M-1")
+        self.assertContains(r, 'x-data="multiSelect"', count=2)
+        self.assertContains(r, f'name="category" value="{self.gadgets.pk}" x-model="selected" checked')
+        # one chip per category; removing one keeps the other
+        self.assertContains(r, 'class="chip"', count=2)
+        self.assertContains(r, f'href="?period=all&amp;category={servers.pk}"')
         self.assertContains(r, f'href="?period=all&amp;category={self.gadgets.pk}"')
 
     def test_dashboard(self):

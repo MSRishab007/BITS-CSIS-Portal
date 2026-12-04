@@ -74,15 +74,31 @@
   {% endif %}
 
   <section class="card viz-card">
-    <div class="card-head"><div><h2>Items by status</h2><p>Units in each state.</p></div></div>
-    {% if units_by_status %}
+    <div class="card-head"><div><h2>Units by condition</h2><p>Units in service on matching items{% if units_retired %}; {{ units_retired }} disposed or transferred not counted{% endif %}.</p></div></div>
+    {% if units_by_condition %}
     <ul class="status-list">
-      {% for s in units_by_status %}
-      <li><span class="badge {% if s.status == 'IN_USE' %}badge-ok{% elif s.status == 'REPAIR' %}badge-warn{% elif s.status == 'DISPOSED' %}badge-error{% endif %}">{{ s.label }}</span>
-        <strong>{{ s.units }}</strong></li>
+      {% for s in units_by_condition %}
+      <li><a href="{{ s.url }}"><span class="badge {{ s.value|condition_class }}">{{ s.label }}</span></a>
+        <strong class="num">{{ s.units }}</strong></li>
       {% endfor %}
     </ul>
-    {% else %}<p class="muted viz-empty">No items for these filters.</p>{% endif %}
+    {% else %}<p class="muted viz-empty">No units for these filters.</p>{% endif %}
+  </section>
+
+  <section class="card viz-card">
+    <div class="card-head"><div><h2>Compute capacity</h2><p>From the hardware specifications of units in service.</p></div></div>
+    {% if capacity.machines or capacity.gpu_total %}
+    <div class="capacity">
+      <div><div class="stat-label">Computers &amp; servers</div><div class="capacity-n" data-count="{{ capacity.machines }}">{{ capacity.machines }}</div></div>
+      <div><div class="stat-label">GPUs</div><div class="capacity-n" data-count="{{ capacity.gpu_total }}">{{ capacity.gpu_total }}</div></div>
+      <div><div class="stat-label">RAM</div><div class="capacity-n">{{ capacity.ram_tb|floatformat:"-2" }} <small>TB</small></div></div>
+    </div>
+    {% if capacity.gpus %}
+    <ul class="status-list" style="margin-top:14px">
+      {% for g in capacity.gpus %}<li><span>{{ g.item__gpu_model }} <span class="muted small">in {{ g.machines }} machine{{ g.machines|pluralize }}</span></span><strong class="num">× {{ g.gpus }}</strong></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% else %}<p class="muted viz-empty">No hardware specifications recorded for these filters.</p>{% endif %}
   </section>
 
   <section class="card viz-card">

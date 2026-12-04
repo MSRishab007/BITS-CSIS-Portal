@@ -9,6 +9,10 @@ def get_item(mapping, key):
     try:
         return mapping.get(key)
     except AttributeError:
+        pass
+    try:
+        return mapping[key]  # e.g. a form: {{ form|get_item:"field_name" }}
+    except (KeyError, TypeError, IndexError):
         return None
 
 
@@ -45,6 +49,14 @@ def history_changes(record):
 
 
 @register.filter
+def rupees(value):
+    """'₹12,34,567.50', or '—' when there's no amount (e.g. an existing asset)."""
+    if value in (None, ""):
+        return "—"
+    return f"₹{inr(value)}"
+
+
+@register.filter
 def inr_compact(value):
     """Short Indian-style amount for axes and tiles: 950 -> ₹950, 125000 -> ₹1.25L, 23400000 -> ₹2.34Cr."""
     try:
@@ -71,3 +83,23 @@ def percent_of(value, total):
         return 0 if not total else round(float(value) * 100 / float(total), 1)
     except (TypeError, ValueError):
         return 0
+
+
+@register.simple_tag
+def drill_qs(f, param, value):
+    """Query string that narrows the current filters to exactly one value.
+
+    {% drill_qs f "category" 3 %} -> same period/search, only category 3.
+    """
+    return f.drill(param, value)
+
+
+@register.filter
+def condition_class(value):
+    """Badge class for a unit's condition."""
+    return {"WORKING": "badge-ok", "NOT_WORKING": "badge-error", "REPAIR": "badge-warn"}.get(value, "")
+
+
+@register.filter
+def warranty_class(state):
+    return {"active": "badge-ok", "expiring": "badge-warn", "expired": "badge-error"}.get(state, "")

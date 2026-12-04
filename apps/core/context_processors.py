@@ -17,6 +17,8 @@ def portal(request):
             {"label": "All purchases" if user.can_view_all_records else "My purchases", "url": reverse("purchases:list"),
              "icon": "list", "keywords": "invoices list"},
             {"label": "Analytics", "url": reverse("analytics:overview"), "icon": "chart", "keywords": "charts reports spend"},
+            {"label": "Asset register", "url": reverse("assets:register"), "icon": "server",
+             "keywords": "inventory units servers serial ip stock verification"},
             {"label": "Bulk upload", "url": reverse("purchases:bulk_upload"), "icon": "file", "keywords": "excel import csv"},
             {"label": "Change password", "url": reverse("accounts:password_change"), "icon": "key", "keywords": "password"},
         ]

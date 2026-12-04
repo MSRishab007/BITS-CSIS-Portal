@@ -23,7 +23,7 @@
       <span x-show="!(step > {{ n }}) && !(step === 3 && error && {{ n }} === 3)">{{ n }}</span>
     </span>
     <span class="step-label">{{ label }}</span>
-    <span class="step-sub">{% if n == 2 %}<span x-text="fileName || '{{ filename|default:sub|escapejs }}'">{{ filename|default:sub }}</span>{% elif n == 3 and result %}<span x-show="step === 3">{% if result.ok %}{{ result.invoices|length }} invoice{{ result.invoices|length|pluralize }} ready{% else %}{{ result.errors|length }} problem{{ result.errors|length|pluralize }}{% endif %}</span><span x-show="step !== 3">{{ sub }}</span>{% else %}{{ sub }}{% endif %}</span>
+    <span class="step-sub">{% if n == 2 %}<span x-text="fileName || '{{ filename|default:sub|escapejs }}'">{{ filename|default:sub }}</span>{% elif n == 3 and result %}<span x-show="step === 3">{% if result.ok %}{{ result.invoices|length }} record{{ result.invoices|length|pluralize }} ready{% else %}{{ result.errors|length }} problem{{ result.errors|length|pluralize }}{% endif %}</span><span x-show="step !== 3">{{ sub }}</span>{% else %}{{ sub }}{% endif %}</span>
   </li>
   {% endfor %}
 </ol>
@@ -32,7 +32,7 @@
 <div class="grid grid-2 stagger" style="align-items:start">
   <section class="card" style="--i:0" :class="{ 'is-active': step === 1, 'is-done': step > 1 && !error }">
     <div class="card-head"><div><span class="badge badge-accent">Step 1</span><h2 style="margin-top:8px">Download the template</h2>
-      <p>Includes dropdowns for categories, types, funding sources, venues and vendors, plus an example sheet.</p></div></div>
+      <p>Includes dropdowns, per-unit columns (serials, IPs, rack positions) and examples, including existing equipment without a bill.</p></div></div>
     <div class="actions">
       <a class="btn btn-primary" hx-boost="false" href="{% url 'purchases:bulk_template' 'xlsx' %}" @click="step = Math.max(step, 2)">{% include "partials/icon.html" with name="file" %} Excel template (.xlsx)</a>
       <a class="btn" hx-boost="false" href="{% url 'purchases:bulk_template' 'csv' %}" @click="step = Math.max(step, 2)">CSV template</a>
@@ -87,8 +87,8 @@
 
 {% if result and result.ok %}
 <div class="stats stagger">
-  <div class="card stat accent" style="--i:0"><div class="stat-label">Ready to import</div><div class="stat-value">{{ result.invoices|length }} invoice{{ result.invoices|length|pluralize }}</div>
-    <div class="stat-note">{{ result.item_count }} item{{ result.item_count|pluralize }} from {{ result.row_count }} row{{ result.row_count|pluralize }}</div></div>
+  <div class="card stat accent" style="--i:0"><div class="stat-label">Ready to import</div><div class="stat-value">{{ result.invoices|length }} record{{ result.invoices|length|pluralize }}</div>
+    <div class="stat-note">{{ result.item_count }} item{{ result.item_count|pluralize }}, {{ result.unit_count }} unit{{ result.unit_count|pluralize }} from {{ result.row_count }} row{{ result.row_count|pluralize }}{% if result.existing_count %} · {{ result.existing_count }} existing asset{{ result.existing_count|pluralize }}{% endif %}</div></div>
   <div class="card stat" style="--i:1"><div class="stat-label">Total of bills</div><div class="stat-value">₹{{ result.total_amount|inr }}</div></div>
   <div class="card stat" style="--i:2"><div class="stat-label">New vendors · venues</div>
     <div class="stat-value">{{ result.new_vendors|length }} · {{ result.new_venues|length }}</div>
@@ -105,12 +105,12 @@
       {% for inv in result.invoices %}
         <tr>
           <td class="mono">{{ inv.row }}</td>
-          <td class="nowrap"><strong>{{ inv.invoice_number }}</strong></td>
-          <td>{{ inv.vendor }}{% if inv.vendor_new %} <span class="badge badge-accent">new</span>{% endif %}</td>
+          <td class="nowrap"><strong>{{ inv.invoice_number }}</strong>{% if inv.existing %} <span class="badge">No bill</span>{% endif %}</td>
+          <td>{{ inv.vendor|default:"—" }}{% if inv.vendor_new %} <span class="badge badge-accent">new</span>{% endif %}</td>
           {% if user.can_view_all_records %}<td>{{ inv.owner }}</td>{% endif %}
-          <td class="nowrap">{{ inv.purchase_date|date:"d M Y" }}</td>
-          <td>{% for it in inv.items %}<div>{{ it.name }} <span class="muted small">× {{ it.quantity }} · {{ it.category }} › {{ it.type }} · {{ it.funding }}</span></div>{% endfor %}</td>
-          <td class="right nowrap">₹{{ inv.bill_amount|inr }}</td>
+          <td class="nowrap">{{ inv.purchase_date|date:"d M Y"|default:"—" }}</td>
+          <td>{% for it in inv.items %}<div>{{ it.name }} <span class="muted small">× {{ it.quantity }} unit{{ it.quantity|pluralize }} · {{ it.category }} › {{ it.type }} · {{ it.funding }}</span></div>{% endfor %}</td>
+          <td class="right nowrap">{{ inv.bill_amount|rupees }}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -119,12 +119,12 @@
 </section>
 
 <div class="save-bar">
-  <div class="totals"><span><strong>{{ result.invoices|length }}</strong> invoices</span><span><strong>{{ result.item_count }}</strong> items</span></div>
+  <div class="totals"><span><strong>{{ result.invoices|length }}</strong> records</span><span><strong>{{ result.item_count }}</strong> items</span><span><strong>{{ result.unit_count }}</strong> units</span></div>
   <form method="post" action="{% url 'purchases:bulk_confirm' %}" class="actions" x-data="{ busy: false }" @submit="busy = true; $dispatch('importing')">
     {% csrf_token %}
     <a class="btn btn-ghost" href="{% url 'purchases:bulk_upload' %}">Cancel</a>
     <button type="submit" class="btn btn-primary" :disabled="busy">{% include "partials/icon.html" with name="check" %}
-      <span x-text="busy ? 'Importing…' : 'Import {{ result.invoices|length }} invoice{{ result.invoices|length|pluralize }}'">Import</span></button>
+      <span x-text="busy ? 'Importing…' : 'Import {{ result.invoices|length }} record{{ result.invoices|length|pluralize }}'">Import</span></button>
   </form>
 </div>
 {% endif %}

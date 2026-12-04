@@ -43,6 +43,7 @@
       <a class="nav-link {% if path == '/' %}active{% endif %}" href="{% url 'core:home' %}" title="Dashboard">{% include "partials/icon.html" with name="home" %}<span class="nav-label">Dashboard</span></a>
       <a class="nav-link {% if path|slice:':11' == '/purchases/' and path != '/purchases/new/' and path|slice:':16' != '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:list' %}" title="Purchases">
         {% include "partials/icon.html" with name="list" %}<span class="nav-label">{% if user.can_view_all_records %}All purchases{% else %}My purchases{% endif %}</span></a>
+      <a class="nav-link {% if path|slice:':8' == '/assets/' %}active{% endif %}" href="{% url 'assets:register' %}" title="Asset register">{% include "partials/icon.html" with name="server" %}<span class="nav-label">Asset register</span></a>
       <a class="nav-link {% if path|slice:':11' == '/analytics/' %}active{% endif %}" href="{% url 'analytics:overview' %}" title="Analytics">
         {% include "partials/icon.html" with name="chart" %}<span class="nav-label">Analytics</span></a>
       <a class="nav-link {% if path|slice:':16' == '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:bulk_upload' %}" title="Bulk upload">
@@ -99,7 +100,7 @@
         <div class="cmdk-input">
           {% include "partials/icon.html" with name="search" %}
           <input x-ref="input" x-model="q" @input="search()" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
-                 @keydown.enter.prevent="go(results[active])" placeholder="Search invoices, items, vendors{% if user.can_manage_faculty %}, people{% endif %} or pages…" autocomplete="off">
+                 @keydown.enter.prevent="go(results[active])" placeholder="Search invoices, items, serials, IPs, vendors{% if user.can_manage_faculty %}, people{% endif %} or pages…" autocomplete="off">
           <kbd>Esc</kbd>
         </div>
         <div class="cmdk-list" x-ref="list">

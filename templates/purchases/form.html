@@ -1,18 +1,19 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}{% if mode == "create" %}New purchase{% elif mode == "edit" %}Edit {{ purchase.invoice_number }}{% else %}Add items{% endif %}{% endblock %}
+{% load static portal_tags %}
+{% block title %}{% if mode == "create" %}New purchase{% elif mode == "edit" %}Edit {{ purchase.reference }}{% else %}Add items{% endif %}{% endblock %}
 
 {% block content %}
 <div class="page-head">
   <div>
     {% if mode == "create" %}
-      <div class="eyebrow">New purchase</div><h1>Record an invoice</h1>
-      <p>Enter the invoice details once, then add every item on it.</p>
+      <div class="eyebrow">New record</div>
+      <h1 x-data x-text="$store.kind === 'EXISTING' ? 'Record existing equipment' : 'Record an invoice'">Record an invoice</h1>
+      <p x-data x-text="$store.kind === 'EXISTING' ? 'For equipment already in the department. Add each item and its units.' : 'Enter the invoice details once, then add every item on it.'">Enter the invoice details once, then add every item on it.</p>
     {% elif mode == "edit" %}
-      <div class="eyebrow">Edit invoice</div><h1>{{ purchase.invoice_number }}</h1>
-      <p>{{ purchase.vendor }} · {{ purchase.purchase_date|date:"d M Y" }}</p>
+      <div class="eyebrow">Edit {% if purchase.is_existing %}record{% else %}invoice{% endif %}</div><h1>{{ purchase.reference }}</h1>
+      <p>{{ purchase.vendor|default:"No vendor recorded" }}{% if purchase.purchase_date %} · {{ purchase.purchase_date|date:"d M Y" }}{% endif %}</p>
     {% else %}
-      <div class="eyebrow">Add items</div><h1>Add items to {{ purchase.invoice_number }}</h1>
+      <div class="eyebrow">Add items</div><h1>Add items to {{ purchase.reference }}</h1>
       <p>New items are added to this invoice; existing items stay as they are.</p>
     {% endif %}
   </div>
@@ -22,7 +23,7 @@
 </div>
 
 <form method="post" enctype="multipart/form-data" novalidate x-data="purchaseForm"
-      data-bill-amount="{{ purchase.bill_amount|default_if_none:'' }}"
+      data-bill-amount="{{ purchase.bill_amount|default_if_none:'' }}" data-kind="{% if form %}{{ form.kind.value|default:'PURCHASE' }}{% else %}{{ purchase.kind }}{% endif %}"
       @input="recalc()" @change="recalc()" @recalc="recalc()" @submit="submitting = true">
   {% csrf_token %}
 
@@ -37,7 +38,15 @@
   {% if form %}
   {# ---------------- Invoice details ---------------- #}
   <section class="card">
-    <div class="card-head"><div><h2>Invoice</h2><p>Details printed on the bill.</p></div></div>
+    <div class="card-head"><div><h2 x-text="kind === 'EXISTING' ? 'Existing asset' : 'Invoice'">Invoice</h2>
+      <p x-text="kind === 'EXISTING' ? 'Equipment already in the department. Fill in whatever is known; bill details are optional.' : 'Details printed on the bill.'">Details printed on the bill.</p></div></div>
+    <div class="kind-switch" role="radiogroup" aria-label="Record type">
+      {% for radio in form.kind %}
+      <label>{{ radio.tag }}<span>{{ radio.choice_label }}</span>
+        <small>{% if radio.data.value == "PURCHASE" %}With invoice / bill{% else %}Bought earlier, no bill on file{% endif %}</small></label>
+      {% endfor %}
+    </div>
+    {% for e in form.kind.errors %}<div class="error">{{ e }}</div>{% endfor %}
     <div class="grid grid-3">
       {% if form.owner %}{% include "partials/field.html" with field=form.owner %}{% endif %}
 
@@ -46,7 +55,7 @@
            {% if mode == "create" %}x-data="invoicePicker" data-url="{% url 'purchases:api_my_invoices' %}"
            data-initial="{{ form.invoice_number.value|default_if_none:'' }}" {% if form.owner %}data-owner-field="id_owner"{% endif %}
            @click.outside="open = false"{% endif %}>
-        <label for="id_invoice_number">Invoice number<span class="req">*</span></label>
+        <label for="id_invoice_number">Invoice number<span class="req" x-show="kind !== 'EXISTING'">*</span></label>
         <input type="text" name="invoice_number" id="id_invoice_number" maxlength="60" autocomplete="off"
                value="{{ form.invoice_number.value|default_if_none:'' }}"
                {% if mode == "create" %}x-model="query" @focus="open = true; search()" @input.debounce.250ms="open = true; search()"
@@ -77,7 +86,7 @@
            data-url="{% url 'purchases:api_vendors' %}"
            data-initial-name="{{ form.vendor_name.value|default_if_none:'' }}"
            data-initial-id="{{ form.vendor.value|default_if_none:'' }}" @click.outside="open = false">
-        <label for="id_vendor_name">Vendor<span class="req">*</span></label>
+        <label for="id_vendor_name">Vendor<span class="req" x-show="kind !== 'EXISTING'">*</span></label>
         <input type="hidden" name="vendor" :value="id">
         <input type="text" name="vendor_name" id="id_vendor_name" maxlength="200" autocomplete="off"
                x-model="query" @focus="open = true; search()" @input.debounce.200ms="onInput()" @blur="blur()"
@@ -106,10 +115,12 @@
         {% for e in form.vendor_name.errors %}<div class="error">{{ e }}</div>{% endfor %}
       </div>
 
+      {% include "partials/field.html" with field=form.invoice_date %}
       {% include "partials/field.html" with field=form.order_number %}
-      {% include "partials/field.html" with field=form.purchase_date %}
+      {% include "partials/field.html" with field=form.order_date %}
+      {% include "partials/field.html" with field=form.purchase_date req_if="kind !== 'EXISTING'" %}
       {% include "partials/field.html" with field=form.delivery_date %}
-      {% include "partials/field.html" with field=form.bill_amount %}
+      {% include "partials/field.html" with field=form.bill_amount req_if="kind !== 'EXISTING'" %}
 
       <div class="field span-2{% if form.bill_file.errors %} has-error{% endif %}">
         <label for="id_bill_file">Bill (PDF or image, optional)</label>
@@ -131,10 +142,10 @@
   {# ---------------- Adding items to an existing invoice ---------------- #}
   <section class="card">
     <dl class="meta">
-      <div><dt>Invoice</dt><dd>{{ purchase.invoice_number }}</dd></div>
-      <div><dt>Vendor</dt><dd>{{ purchase.vendor }}</dd></div>
-      <div><dt>Purchase date</dt><dd>{{ purchase.purchase_date|date:"d M Y" }}</dd></div>
-      <div><dt>Bill amount</dt><dd>₹{{ purchase.bill_amount }}</dd></div>
+      <div><dt>{% if purchase.is_existing %}Record{% else %}Invoice{% endif %}</dt><dd>{{ purchase.reference }}</dd></div>
+      <div><dt>Vendor</dt><dd>{{ purchase.vendor|default:"—" }}</dd></div>
+      <div><dt>Purchase date</dt><dd>{{ purchase.purchase_date|date:"d M Y"|default:"—" }}</dd></div>
+      <div><dt>Bill amount</dt><dd>{{ purchase.bill_amount|rupees }}</dd></div>
       <div><dt>Items so far</dt><dd>{{ purchase.items.count }}</dd></div>
     </dl>
   </section>
@@ -143,7 +154,7 @@
   {# ---------------- Items ---------------- #}
   <section class="card">
     <div class="card-head">
-      <div><h2>Items</h2><p>One row per kind of item. Use quantity for several identical units.</p></div>
+      <div><h2>Items</h2><p>One row per kind of item. Use quantity for several identical units; each unit gets its own record for serial number, IP, location and condition.</p></div>
     </div>
     {{ formset.management_form }}
     <div x-ref="rows">
@@ -166,11 +177,12 @@
     <div class="actions">
       <button type="submit" class="btn btn-primary" :disabled="submitting">
         {% include "partials/icon.html" with name="check" %}
-        <span x-text="submitting ? 'Saving…' : '{% if mode == "add_items" %}Add items{% else %}Save invoice{% endif %}'">Save</span>
+        <span x-text="submitting ? 'Saving…' : '{% if mode == "add_items" %}Add items{% else %}' + (kind === 'EXISTING' ? 'Save record' : 'Save invoice') + '{% endif %}'">Save</span>
       </button>
     </div>
   </div>
 
+  <datalist id="warranty-types">{% for w in form_data.warranty_types %}<option value="{{ w }}">{% endfor %}</datalist>
   {{ form_data|json_script:"form-data" }}
 </form>
 {% endblock %}

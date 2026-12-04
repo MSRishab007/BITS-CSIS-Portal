@@ -112,7 +112,7 @@ class UniqueNameMixin:
 class CategoryForm(UniqueNameMixin, forms.ModelForm):
     class Meta:
         model = Category
-        fields = ("name", "description", "sort_order", "is_active")
+        fields = ("name", "description", "has_hardware_specs", "sort_order", "is_active")
         widgets = {"description": forms.Textarea(attrs={"rows": 2})}
 
 

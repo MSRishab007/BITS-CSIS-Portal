@@ -22,9 +22,10 @@ class SearchAndShellTests(TestCase):
         for owner, inv in ((cls.f1, "ZB-1"), (cls.f2, "ZB-2")):
             p = Purchase.objects.create(owner=owner, vendor=vendor, invoice_number=inv,
                                         purchase_date=datetime.date(2026, 5, 1), bill_amount=500)
-            PurchaseItem.objects.create(purchase=p, category=gadgets, item_type=ItemType.objects.get(name="Mouse"),
-                                        item_name=f"Mouse {inv}", quantity=1,
-                                        funding_source=FundingSource.objects.first(), serial_numbers=f"SN-{inv}")
+            item = PurchaseItem.objects.create(
+                purchase=p, category=gadgets, item_type=ItemType.objects.get(name="Mouse"), item_name=f"Mouse {inv}",
+                quantity=1, funding_source=FundingSource.objects.first())
+            item.sync_units(serials=[f"SN-{inv}"])
 
     def search(self, user, q):
         self.client.force_login(user)
@@ -131,3 +132,16 @@ class ExpiredTokenTests(TestCase):
 
     def test_sign_in_button_disables_on_submit(self):
         self.assertContains(self.client.get(reverse("accounts:login")), "Signing in…")
+
+
+class TemplateHygieneTests(TestCase):
+    def test_no_multiline_hash_comments(self):
+        """Django's {# #} comments are single-line; a multi-line one is printed on the page."""
+        from pathlib import Path
+        from django.conf import settings
+        bad = []
+        for path in (Path(settings.BASE_DIR) / "templates").rglob("*.html"):
+            for n, line in enumerate(path.read_text().splitlines(), start=1):
+                if "{#" in line and "#}" not in line[line.index("{#"):]:
+                    bad.append(f"{path.name}:{n}")
+        self.assertEqual(bad, [], "Use {% comment %}…{% endcomment %} for multi-line comments")

@@ -44,6 +44,10 @@ class LookupBase(TimeStampedModel):
 # --------------------------------------------------------------------------
 class Category(LookupBase):
     description = models.TextField(blank=True)
+    has_hardware_specs = models.BooleanField(
+        "ask for hardware specification", default=False,
+        help_text="Show CPU, RAM, GPU and storage fields for items in this category (computers, servers).",
+    )
     history = HistoricalRecords()
 
     class Meta(LookupBase.Meta):

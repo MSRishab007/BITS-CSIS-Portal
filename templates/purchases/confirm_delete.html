@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Delete {{ purchase.invoice_number }}{% endblock %}
+{% block title %}Delete {{ purchase.reference }}{% endblock %}
 {% block content %}
 <section class="card" style="max-width:560px">
-  <h1>Delete invoice {{ purchase.invoice_number }}?</h1>
-  <p class="muted">This removes the invoice from {{ purchase.vendor }} and its {{ purchase.items.count }} item{{ purchase.items.count|pluralize }}.
+  <h1>Delete {% if purchase.is_existing %}{{ purchase.reference }}{% else %}invoice {{ purchase.invoice_number }}{% endif %}?</h1>
+  <p class="muted">This removes the {% if purchase.is_existing %}record{% else %}invoice from {{ purchase.vendor }}{% endif %}, its {{ purchase.items.count }} item{{ purchase.items.count|pluralize }} and their units.
     A copy is kept in the change history for audit.</p>
   <form method="post" class="actions" style="margin-top:18px">
     {% csrf_token %}

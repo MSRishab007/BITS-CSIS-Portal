@@ -73,7 +73,7 @@ class SearchAndShellTests(TestCase):
     def test_bits_colour_order_and_tagline(self):
         from pathlib import Path
         from django.conf import settings
-        css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text()
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "app.css").read_text(encoding="utf-8")
         self.assertIn("--tri: linear-gradient(90deg, var(--bits-yellow) 0 33.33%, var(--bits-blue) 33.33% 66.66%, "
                       "var(--bits-red) 66.66% 100%)", css)
         r = self.client.get(reverse("accounts:login"))
@@ -141,7 +141,7 @@ class TemplateHygieneTests(TestCase):
         from django.conf import settings
         bad = []
         for path in (Path(settings.BASE_DIR) / "templates").rglob("*.html"):
-            for n, line in enumerate(path.read_text().splitlines(), start=1):
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
                 if "{#" in line and "#}" not in line[line.index("{#"):]:
                     bad.append(f"{path.name}:{n}")
         self.assertEqual(bad, [], "Use {% comment %}…{% endcomment %} for multi-line comments")

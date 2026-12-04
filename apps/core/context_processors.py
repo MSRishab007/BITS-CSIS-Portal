@@ -9,6 +9,8 @@ def portal(request):
         "DEPARTMENT_NAME": settings.DEPARTMENT_NAME,
         "DEPARTMENT_SHORT": getattr(settings, "DEPARTMENT_SHORT", ""),
         "DEMO_MODE": getattr(settings, "DEMO_MODE", False),
+        "STATIC_PREVIEW": getattr(settings, "STATIC_PREVIEW", False),
+        "STATIC_PREVIEW_LIVE": getattr(settings, "STATIC_PREVIEW_LIVE", ""),
     }
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:

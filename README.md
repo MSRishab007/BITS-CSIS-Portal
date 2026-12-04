@@ -1,31 +1,296 @@
 # Asset & Purchase Portal
 
-A department portal where faculty record equipment purchases (workstations,
-gadgets, servers/GPUs, networking, research project items), with bills,
-warranty tracking, funding sources, bulk Excel/CSV upload, change history
-and analytics.
+**Department of Computer Science & Information Systems (CSIS), BITS Pilani**
 
-**Stack:** Python 3.10+ · Django 5.2 LTS · SQLite (WAL mode) · Gunicorn + Nginx
+A web-based system for recording, auditing and analysing the equipment purchased
+by a university department, from the invoice down to each physical unit.
 
-## Roles
+**Preview:** a read-only copy with sample data is published at
+<https://msrishab007.github.io/BITS-CSIS-Portal/> (see [§13.3](#133-github-pages-static-preview)).
 
-| Role | Can see | Can manage |
+---
+
+## Contents
+
+1. [Abstract](#1-abstract)
+2. [Background and motivation](#2-background-and-motivation)
+3. [Objectives](#3-objectives)
+4. [Functional overview](#4-functional-overview)
+5. [System architecture](#5-system-architecture)
+6. [Data model](#6-data-model)
+7. [Design decisions](#7-design-decisions)
+8. [Security and privacy](#8-security-and-privacy)
+9. [User interface](#9-user-interface)
+10. [Installation](#10-installation)
+11. [Configuration](#11-configuration)
+12. [Testing](#12-testing)
+13. [Deployment](#13-deployment)
+14. [Repository structure](#14-repository-structure)
+15. [Limitations and future work](#15-limitations-and-future-work)
+
+---
+
+## 1. Abstract
+
+Academic departments buy a steady stream of equipment, such as workstations,
+GPU servers, networking hardware, peripherals and research components. The
+money comes from departmental, institute and sponsored-research budgets.
+Records of these purchases are commonly kept in spreadsheets maintained by hand,
+which drift apart over time, carry no history of changes, and cannot easily
+answer simple administrative questions: *what do we own, where is it, who looks
+after it, does it work, and how much did it cost?*
+
+This portal replaces such spreadsheets with a single, role-aware record. Faculty
+record invoices and their items. Every physical unit receives its own record
+(serial number, network identity, location, custodian, condition), and the
+department obtains live analytics, warranty tracking and an asset register
+suitable for annual stock verification. Every change is recorded with its author
+and time. The system is deliberately small in footprint: one Python process and
+a single SQLite file, deployable on a modest college server.
+
+## 2. Background and motivation
+
+Before this portal, the department's server inventory was maintained as a
+multi-sheet Excel workbook. An analysis of that workbook found:
+
+- **Inconsistent duplicates.** The same machines appear on several sheets with
+  conflicting values (memory size, operating system, GPU count and custodian).
+- **No provenance.** Most rows lack purchase order, invoice or vendor details,
+  and nothing records who changed a value or when.
+- **Mixed concepts.** A single "status" column combines working condition
+  ("Not working") with deployment role ("Cluster node").
+- **Aggregates kept by hand.** Totals such as GPU capacity are typed, not computed.
+
+The portal addresses each of these issues structurally rather than procedurally.
+Uniqueness constraints prevent the same machine from being recorded twice. An
+audit trail is kept for every change. Condition is stored separately from
+lifecycle status and role. All aggregates are derived from the records themselves.
+
+## 3. Objectives
+
+1. Record every purchase once, with its bill and funding source, at the level of
+   detail required for audit.
+2. Track each physical unit through its life: location, custodian, network
+   identity, condition and disposal.
+3. Enforce visibility rules: faculty see their own records; the Head of
+   Department (HoD) and administrators see the whole department.
+4. Support migration of existing records through validated bulk import.
+5. Provide analytics aligned with the Indian financial year (1 April to 31 March).
+6. Remain simple to operate on institutional infrastructure without external
+   services.
+
+## 4. Functional overview
+
+### 4.1 Roles
+
+| Role | Visibility | Administrative rights |
 |---|---|---|
-| Admin | All records | Faculty, settings (categories, funding, fields…) |
-| HoD | All records | Faculty, settings |
-| Faculty | Own records only | Own records |
+| **Admin** | All records | People (including Admins), lookup lists, custom fields |
+| **HoD** | All records | People (except Admins), lookup lists, custom fields |
+| **Faculty** | Own records only | Own records |
 
-All permission decisions live in the role helpers on `apps/accounts/models.py`
-(`can_view_all_records`, `can_manage_faculty`, …).
+All permission decisions are made by role helpers on the user model
+(`can_view_all_records`, `can_manage_faculty`, …) and query-set methods
+(`visible_to(user)`), so that every screen and export applies the same rule.
 
-## Local setup
+### 4.2 Capabilities
+
+| Area | Description |
+|---|---|
+| **Purchases** | An invoice with any number of items, each with category, type, quantity, amount, funding source (with project number and PI for research grants), warranty and venue. The bill (PDF or image) is optional. |
+| **Existing assets** | Equipment acquired before the portal can be recorded without bill details. These records are excluded from spend figures. |
+| **Units** | Each item has exactly *quantity* units. Each unit records serial number, asset tag, hostname, IP and MAC addresses, installed OS, custodian ("administered by"), venue, rack and position, role, condition, lifecycle status and date of last physical verification. |
+| **Hardware specification** | For computing and server categories: CPU, memory, GPU model and count, storage and expansion options, which feed the compute-capacity analytics. |
+| **Asset register** | Every unit in one filterable view (condition, status, venue, warranty, verification), exportable to Excel in the department's established column order. |
+| **Bulk import** | Excel/CSV template with drop-down lists; per-unit values in a single row; header aliases for the legacy inventory sheet; validated by a full dry run before an atomic commit. |
+| **Analytics** | Spend by month, category, funding source, vendor and faculty; units by condition; compute capacity; warranty expiry. All figures follow the active filters, and charts drill down on click. |
+| **Audit trail** | Every addition, edit and deletion of invoices, items, units, users and lookup entries is stored with its author and timestamp, and shown as a readable history ("IP address — → 172.24.16.134"). |
+| **Administration** | People management with generated one-time passwords; lookup lists (categories, types, funding sources, venues, vendors) and custom fields, all extensible without code changes. |
+
+## 5. System architecture
+
+### 5.1 Technology
+
+| Layer | Choice | Rationale |
+|---|---|---|
+| Language and framework | Python 3.10+ (3.12 recommended), Django 5.2 LTS | Long-term support until April 2028; mature ORM, admin and security defaults |
+| Database | SQLite (WAL mode) | Single file, zero administration, adequate for tens of concurrent users |
+| Interaction | Server-rendered templates, htmx 2, Alpine.js 3 | Single-page-application smoothness with no build step and no client-side state to keep in sync |
+| Styling and charts | Hand-written CSS design system; charts in HTML/CSS/SVG | No external chart or CSS dependency; accessible tables behind every chart |
+| Spreadsheets | openpyxl | Template generation, import and export |
+| Audit | django-simple-history | Version history for every model |
+| Authentication hardening | Argon2 password hashing, django-axes | Strong hashing; lockout after repeated failures |
+| Serving | Gunicorn behind Nginx (college server); WhiteNoise (demo hosting) | Standard, well-understood production stack |
+
+All third-party JavaScript and fonts are vendored in the repository, so the
+portal makes no requests to external networks at run time.
+
+### 5.2 Request flow
+
+```mermaid
+flowchart LR
+    B[Browser<br/>htmx + Alpine.js] -->|HTTPS| N[Nginx]
+    N -->|/static/| S[(Static files)]
+    N -->|app requests| G[Gunicorn workers<br/>Django]
+    G --> D[(SQLite<br/>WAL mode)]
+    G -->|permission check,<br/>X-Accel-Redirect| N
+    N -->|internal location| M[(Private bills)]
+```
+
+Navigation inside the portal replaces only the main content area (htmx
+"boosting"), while the sidebar persists. When only the filters change,
+numbers and charts are animated from their previous values instead of being
+redrawn from scratch.
+
+### 5.3 Applications
+
+| Django app | Responsibility |
+|---|---|
+| `accounts` | Custom user model (email or username sign-in, roles), password policy, forced first-login password change |
+| `catalog` | Lookup lists and admin-defined custom fields |
+| `purchases` | Invoices, items, units; forms, bulk import, exports, asset register |
+| `analytics` | Aggregations and chart data |
+| `administration` | People and list management for Admin and HoD |
+| `core` | Dashboard, search, help, health check; commands for backup, restore, sample data and the static preview |
+
+## 6. Data model
+
+```mermaid
+erDiagram
+    USER ||--o{ PURCHASE : owns
+    VENDOR |o--o{ PURCHASE : issues
+    PURCHASE ||--|{ PURCHASE_ITEM : contains
+    CATEGORY ||--o{ ITEM_TYPE : groups
+    ITEM_TYPE ||--o{ PURCHASE_ITEM : classifies
+    FUNDING_SOURCE ||--o{ PURCHASE_ITEM : funds
+    PURCHASE_ITEM ||--|{ ASSET : "has quantity units"
+    VENUE |o--o{ ASSET : locates
+
+    PURCHASE {
+        enum kind "Purchase | Existing asset"
+        string invoice_number
+        date invoice_date
+        string order_number
+        date order_date
+        date purchase_date
+        decimal bill_amount
+        file bill_file
+        json extra "custom fields"
+    }
+    PURCHASE_ITEM {
+        string item_name
+        int quantity
+        decimal amount
+        date warranty_end_date
+        string warranty_type
+        string cpu
+        int ram_gb
+        string gpu_model
+        int gpus_per_unit
+        json extra "custom fields"
+    }
+    ASSET {
+        string serial_number "unique"
+        string asset_tag "unique"
+        string ip_address
+        string operating_system
+        string administered_by
+        string rack_position
+        enum condition "Working | Not working | Under repair | Not checked"
+        enum status "In use | In store | Transferred | Disposed"
+        date last_verified_on
+    }
+```
+
+Every table carries `created_at` and `updated_at`. Each audited model has a
+parallel history table holding every past version.
+
+## 7. Design decisions
+
+**Unit-level records.** Inventory questions (which IP, which rack, which machine
+is broken) concern individual units, while financial questions concern invoice
+lines. The model therefore separates `PurchaseItem` (financial) from `Asset`
+(physical), and keeps the number of units equal to the item's quantity.
+Reducing a quantity is refused when the units that would be removed carry
+recorded details.
+
+**Condition versus lifecycle.** Whether a unit works (*condition*) and where it
+stands in its life (*status*) are independent facts. The legacy spreadsheet
+merged them; the portal stores them separately and records the deployment role
+in a third field.
+
+**Atomic, previewable import.** A bulk upload is executed in full inside a
+database transaction and then rolled back, so the preview reports exactly what
+would be saved, using the same validation as the entry forms. Confirmation
+repeats the run and commits only if no row fails. A file is therefore imported
+entirely or not at all.
+
+**Deactivate, never delete.** Users and lookup entries are hidden rather than
+deleted, so historical records always resolve to the correct owner, vendor or
+category.
+
+**Uniqueness as data quality.** Serial numbers and asset tags are unique across
+the portal (case-insensitive), and an invoice number is unique per vendor. These
+rules prevent the most common inventory errors at the point of entry. Duplicate
+IP addresses produce a warning rather than an error, because clusters may share
+a virtual address legitimately.
+
+**SQLite in WAL mode.** Write-ahead logging, a busy timeout and immediate
+transactions give safe concurrent use at departmental scale. Backups use
+SQLite's online backup API, so a consistent copy is taken while the site runs.
+
+**Financial-year semantics.** Periods follow the Indian financial year. When
+filtering by category or funding source, spend is computed from item amounts
+rather than bill totals, because a single bill may span several categories.
+
+## 8. Security and privacy
+
+- **Sign-in restriction.** Accounts are limited to the configured email domain
+  (`pilani.bits-pilani.ac.in`). Because students share that domain, the list of
+  people maintained by Admin and HoD is the effective gatekeeper.
+- **Credentials.** Argon2 hashing is used. Initial passwords are generated, shown
+  once and must be changed at first sign-in. An account is locked for 15 minutes
+  after five failed attempts.
+- **Authorisation.** Every query passes through `visible_to(user)`; edit rights
+  are checked server-side on every request.
+- **Private documents.** Bills are stored under unguessable names outside the
+  web root, and are served only after a permission check (via Nginx
+  `X-Accel-Redirect` in production).
+- **Transport and headers.** HTTPS with secure cookies, HTTP Strict Transport
+  Security once HTTPS is confirmed,
+  `nosniff`, strict referrer policy and frame protection. CSRF protection
+  applies to every form.
+- **Accountability.** The audit trail attributes every change to a user.
+
+## 9. User interface
+
+The interface follows a restrained, neutral style inspired by contemporary
+developer dashboards, and uses the BITS Pilani identity sparingly: the
+tri-colour of the institute emblem (yellow, light blue, red, in that order)
+marks navigation and emphasis, and red is reserved for errors unless it appears
+with the other two colours. The interface provides:
+
+- persistent navigation with animated page transitions and loading skeletons;
+- values and charts that animate between filter states rather than reloading;
+- a command palette (`Ctrl + K`) to search invoices, units (by serial or IP),
+  vendors, people and pages;
+- an in-portal help guide (`/help/`);
+- keyboard accessibility, visible focus states and a table view behind every
+  chart; all motion is disabled when the operating system requests reduced motion.
+
+The chart palette was validated for colour-vision deficiency.
+
+## 10. Installation
+
+**Requirements:** Python 3.10 or newer (3.12 recommended), Git.
 
 ### Windows (PowerShell)
 
 ```powershell
+git clone https://github.com/MSRishab007/BITS-CSIS-Portal.git
+cd BITS-CSIS-Portal
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-# If activation is blocked, run once: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+.\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 pip install -r requirements.txt
 
 Copy-Item .env.example .env
@@ -33,208 +298,179 @@ $key = python -c "from django.core.management.utils import get_random_secret_key
 (Get-Content .env) -replace '^SECRET_KEY=.*', "SECRET_KEY=$key" | Set-Content .env
 
 python manage.py migrate
-python manage.py createsuperuser     # use your @pilani.bits-pilani.ac.in address
+python manage.py createsuperuser      # use an @pilani.bits-pilani.ac.in address
 python manage.py runserver
 ```
 
-### Linux / macOS
+### Linux and macOS
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+git clone https://github.com/MSRishab007/BITS-CSIS-Portal.git
+cd BITS-CSIS-Portal
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env                 # then set SECRET_KEY (command is in the file)
+cp .env.example .env                  # then set SECRET_KEY
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Open http://localhost:8000/ (redirects to the admin until the portal UI is built).
+The portal is then available at <http://localhost:8000/>.
 
-Run tests: `python manage.py test`
+### Sample data
 
-### Applying a commit zip (review workflow)
-
-From the repository root:
+To explore the portal with realistic data, use a separate database so that
+existing records are not affected. The demo accounts (`head.csis`,
+`anita.sharma`, `admin`) share the password `Demo-pass-2026`.
 
 ```powershell
-Expand-Archive -Path "$HOME\Downloads\<zip-name>.zip" -DestinationPath . -Force
-git status; git diff                 # review
-git add -A; git commit -m "<message>"; git push
-python manage.py migrate             # if the commit added migrations
+# Windows (PowerShell)
+$env:DATABASE_PATH="demo.sqlite3"; $env:DEMO_MODE="true"
+python manage.py migrate
+python manage.py seed_demo            # demo accounts, ~45 invoices, ~300 units
+python manage.py runserver
 ```
 
-## Project layout
-
-```
-config/            settings, URLs, WSGI/ASGI
-apps/core/         shared pieces: TimeStampedModel base, health check
-apps/accounts/     custom User model (email/username login, roles), admin
-apps/catalog/      lookup lists (categories, types, vendors, funding, venues)
-                   and admin-defined custom fields
-apps/purchases/    invoices (Purchase) and their items (PurchaseItem)
-templates/         site-wide templates
-static/            site-wide CSS/JS/images
-media/             uploaded bills (private, git-ignored)
+```bash
+# Linux and macOS
+export DATABASE_PATH=demo.sqlite3 DEMO_MODE=true
+python manage.py migrate && python manage.py seed_demo && python manage.py runserver
 ```
 
-## Signing in & passwords
+### Account recovery (local)
 
-- Sign in at `/accounts/login/` with **email or username** (case doesn't matter).
-  The username defaults to the part of the email before `@`.
-- **Adding a user** (Admin → Users → Add): no password is typed. One is
-  generated, shown **once** with Copy buttons, and the user must choose
-  their own password at first sign-in.
-- **Forgotten password:** select the user(s) in the list → action
-  *Generate new password for selected users* → confirm.
-- **Lockout:** 5 wrong passwords lock that account for 15 minutes.
-  Unlock early from Admin → Axes → Access attempts (delete the entry).
-
-## Portal screens
-
-| URL | Screen |
-|---|---|
-| `/` | Dashboard: totals, recent invoices, warranties ending soon |
-| `/purchases/` | Invoice list with search and filters (faculty: own; Admin/HoD: all) |
-| `/purchases/new/` | Record an invoice and its items |
-| `/purchases/<id>/` | Invoice details, items, change history |
-| `/purchases/<id>/add-items/` | Add items to an invoice already recorded |
-| `/purchases/<id>/edit/`, `/delete/` | Owner, Admin or HoD only |
-| `/analytics/` | Spend by month, category, funding, vendor, faculty; warranties ending |
-| `/purchases/export.xlsx` | Excel of the filtered items (button on list and analytics) |
-| `/purchases/bulk/` | Bulk upload: template download, preview, import |
-| `/manage/people/` | Admin/HoD: add (one or many), edit, deactivate, reset passwords |
-| `/manage/lists/<kind>/` | Admin/HoD: categories & types, funding sources, venues, vendors, custom fields |
-| `/purchases/<id>/bill/` | Bill file, streamed only to people allowed to see the invoice |
-
-**Vendor box:** type to search existing vendors; pick one, or choose
-*Add "…" as a new vendor*. A typed name that matches an existing vendor
-(ignoring case, spaces and punctuation) uses that vendor.
-**Invoice number box:** while typing, shows *your own* past invoices; picking
-one opens "add items" for it. Typing a new number starts a new invoice.
-
-**Bulk upload** (`/purchases/bulk/`): download the Excel/CSV template (built
-from the current lookup lists and custom fields, with dropdowns), fill one row
-per item, upload. The file is checked with a dry run (the real import inside a
-transaction that is then rolled back) and errors are listed by row and column.
-Only an error-free file can be imported, and the import is a single atomic transaction: every row is saved, or none is.
-Admin/HoD templates have a "Faculty email or username" column for uploading
-on behalf of faculty. Code: `apps/purchases/bulk.py`.
-
-Front end: Django templates + Alpine.js (in `static/vendor/`, no build step),
-styles in `static/css/app.css`, site-wide behaviour in `static/js/app.js`,
-form behaviour in `static/js/purchase-form.js`.
-
-### Design system
-
-- Neutral base (Vercel-like), Geist font (Geist Mono for invoice/serial numbers).
-- Primary colour: BITS sky blue (`--accent`, deepened to `#0B7CAD` for contrast;
-  the logo blue `#5AC6E4` in dark mode). Change it in one place in `app.css`.
-- BITS tri-colour in the official order — yellow · light blue · red ("innovate · achieve · lead") — as a signature: sidebar stripe, page-change
-  progress bar, eyebrow marks, toast timers, avatar ring. **Red never appears alone**
-  except for errors, which use their own darker red.
-- Navigation: htmx "boosts" links and forms inside the app, so only `#content` (and the
-  nav links) are swapped. The sidebar never reloads, its highlight slides to the new page,
-  and View Transitions animate the page area. Downloads (`hx-boost="false"`), sign-out,
-  technical admin and non-app responses do normal page loads.
-- Motion: staggered entrances, Apple-Pay style tilt on KPI cards (`.tilt`),
-  count-up numbers (`data-count`), sliding nav/segmented indicators, donut
-  draw-in, page cross-fades (View Transitions). All off under "reduce motion".
-- Ctrl+K (or `/`) opens the command menu: pages plus search of invoices, items,
-  vendors and (for Admin/HoD) people, filtered by what the user may see.
-- Logo: `static/img/bits-logo-160.png` and `-480.png`. To use an SVG, drop it in
-  `static/img/` and update the two `<img>` paths in `base.html` / `login.html`.
-
-## Data model
-
-```
-Purchase (invoice, or existing-asset record)   PurchaseItem (one line)            Asset (one physical unit)
-  kind: PURCHASE | EXISTING                      purchase ─► Purchase               item ─► PurchaseItem
-  owner ─► User, vendor ─► Vendor (optional       category, item_type, item_name     serial_number, asset_tag
-    for existing assets)                         quantity (= number of units)       hostname, ip_address, mac_address
-  invoice_number, invoice_date                   amount, funding_source             operating_system, administered_by
-  order_number, order_date (PO)                    (+ project no. & PI)             venue, rack, rack_position, role
-  purchase_date, delivery_date                   venue (default for its units)      condition: Working | Not working |
-  bill_amount, bill_file                         warranty_end_date, warranty_type     Under repair | Not checked
-  remarks, extra{custom fields}                  cpu, ram_gb, gpu_model,            status: In use | In store |
-                                                   gpus_per_unit, storage,            Transferred | Disposed
-                                                   specifications, expansion_notes  last_verified_on, remarks
-                                                 remarks, extra{}
+```bash
+python manage.py changepassword <username>   # set a new password
+python manage.py axes_reset                  # clear lockouts
 ```
 
-- **Units:** an item always has exactly `quantity` units. The purchase form's
-  serial-number box fills the units in order; everything else per unit is
-  edited on the item's **Units** page (a grid). Serial numbers and asset tags
-  are unique across the portal (ignoring case).
-- **Existing assets:** equipment bought before the portal. Vendor, invoice,
-  dates and amount are optional; they don't count in spend figures.
-- **Asset register** (`/assets/`): every unit, filterable by condition, status,
-  venue, warranty and category, with an Excel export laid out like the
-  department's inventory sheet.
-- **Who sees what:** `Purchase.objects.visible_to(user)` returns everything for
-  Admin/HoD and only their own invoices for faculty. Every list screen uses it.
-- **Change history:** every add/edit/delete of users, lookup lists, invoices
-  and items is recorded (django-simple-history) with who and when. See the
-  *History* button on any admin page.
-- **Custom fields:** Admin → Custom fields. Values are stored in the `extra`
-  JSON column, so adding a field needs no database change.
-- **Lookup lists** are deactivated, not deleted, so old records keep their values.
+## 11. Configuration
 
-## Analytics & export
+Settings are read from environment variables or a `.env` file (see
+`.env.example`).
 
-- Faculty see only their own figures; Admin/HoD see the department and can filter by faculty.
-- Periods follow the Indian financial year (1 April – 31 March); default is the current FY.
-- "Spend" = bill amounts. With a category or funding filter, item amounts are used
-  instead (a bill may include other items). Category/funding charts always use item amounts.
-- Charts are plain HTML/CSS (no chart library): hover or focus a bar for the exact
-  amount, "Show table" for the numbers. Filters are shared with the purchase list
-  (`apps/purchases/filters.py`), so the Excel export matches what's on screen.
+| Variable | Purpose | Default |
+|---|---|---|
+| `SECRET_KEY` | Cryptographic signing key | *required* |
+| `DEBUG` | Development mode; must be `False` in production | `False` |
+| `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | Host names and origins served | empty |
+| `ALLOWED_EMAIL_DOMAINS` | Domains permitted to hold accounts | empty (any) |
+| `DATABASE_PATH`, `MEDIA_ROOT` | Database file and private uploads | `db.sqlite3`, `media` |
+| `SECURE_COOKIES`, `BEHIND_PROXY`, `SECURE_HSTS_SECONDS` | HTTPS settings | off |
+| `STATIC_MANIFEST` | Content-hashed static file names | off |
+| `SERVE_BILLS_WITH_NGINX` | Serve bills via `X-Accel-Redirect` | off |
+| `SERVE_STATIC` | Serve static files from the application (hosts without Nginx) | off |
+| `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `LOG_DIR` | Operations | `backups`, `14`, `logs` |
+| `DEMO_MODE`, `DEMO_PASSWORD` | Demonstration banner and sign-in helpers; **never enable in production** | off |
+| `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | Names shown in the interface | the CSIS department |
 
-## Management rules
+## 12. Testing
 
-- Admin and HoD use the **Manage** screens; `/admin/` is only needed for
-  technical work (superusers).
-- Only an Admin can create, edit or reset an Admin account or give the Admin role.
-- Nobody can change their own role or deactivate themselves there.
-- Lookup entries are hidden, never deleted; old records keep their values.
+```bash
+python manage.py test
+```
 
-## Dates recorded
+The suite of 194 automated tests covers:
 
-Every table has `created_at` and `updated_at`; users have `date_joined`.
-The change history additionally stores every version with who and when.
-Invoice pages show "Recorded … by …" and "Last changed … by …".
+- authentication and lockout;
+- role-based visibility and editing rights;
+- form and model validation;
+- unit synchronisation and uniqueness;
+- the bulk-import pipeline, including legacy header aliases and merged cells;
+- analytics aggregates and exports;
+- the audit trail;
+- backup and restore;
+- generation of the static preview;
+- template hygiene.
 
-## Design notes
+The suite runs on Linux and Windows.
 
-- **Login by email, no username.** Password login works now. Google sign-in
-  will be added later as a separate linked table, so the `User` table won't
-  change. Accounts created without a password can't sign in until then (or
-  until an admin sets one).
-- **Email domain lock.** Only `ALLOWED_EMAIL_DOMAINS` (default
-  `pilani.bits-pilani.ac.in`) can hold accounts. Students share this domain,
-  so the faculty list maintained by Admin/HoD is the real gatekeeper:
-  anyone not on it can't sign in.
-- **Users are never deleted,** only deactivated, so purchase records keep
-  their owner. Deletion is disabled in the admin.
-- **SQLite** runs in WAL mode with a busy timeout and immediate
-  transactions (see `DATABASES` in settings), which suits tens of
-  concurrent users.
-- **Bills are private.** `media/` is never served publicly; files will be
-  streamed through a view that checks the viewer's permission.
+## 13. Deployment
 
-## Deployment
+| Target | Purpose | Guide |
+|---|---|---|
+| College server (Ubuntu, Nginx, Gunicorn, systemd) | Production | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Render | Working demonstration with sample data | [DEPLOYMENT.md § Demo on Render](DEPLOYMENT.md#demo-on-render-before-the-college-server), `render.yaml` |
+| GitHub Pages | Read-only preview with sample data | `.github/workflows/pages.yml` |
 
-**See [DEPLOYMENT.md](DEPLOYMENT.md)** for the full step-by-step guide (Ubuntu + Nginx +
-Gunicorn, HTTPS, nightly backups, updates). Short version:
-`sudo bash deploy/scripts/setup.sh <host>` once, `sudo bash deploy/scripts/update.sh` for each new version.
+### 13.1 College server
 
-### Deployment checklist (college server)
+Setup and updates are scripted:
 
-- `DEBUG=False`, a fresh `SECRET_KEY`, real `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`
-- `SECURE_COOKIES=True` once served over HTTPS
-- `python manage.py collectstatic` and `python manage.py check --deploy`
-  (the HSTS and SSL-redirect warnings are expected: Nginx handles the
-  redirect, and HSTS is enabled only after HTTPS is confirmed working)
-- Backups: `python manage.py portal_backup` (consistent database copy + all bills in one
-  archive); restore with `python manage.py portal_restore <archive>`. Never copy the
-  database file while the site is running.
+```bash
+sudo bash deploy/scripts/setup.sh <hostname>     # once
+sudo bash deploy/scripts/update.sh               # each new version
+```
+
+Backups run nightly through a systemd timer (`manage.py portal_backup`), producing
+one archive containing a consistent database copy and all bills.
+`manage.py portal_restore <archive>` restores it. The database file must never
+be copied while the site is running.
+
+### 13.2 Render
+
+`render.yaml` defines a demonstration service that migrates the database and
+loads the sample data on start. On Render's free plan the service sleeps when
+idle and its storage is temporary, so the sample data is restored on every
+restart. A paid plan with a persistent disk keeps entered data (see
+DEPLOYMENT.md).
+
+### 13.3 GitHub Pages (static preview)
+
+GitHub Pages serves only static files, so the preview is a snapshot rather than
+a running application. On every push to `main`, a GitHub Actions workflow:
+
+1. creates a sample database (`manage.py seed_demo`);
+2. renders the portal's pages as the Head of Department sees them
+   (`manage.py build_static_site`);
+3. publishes the result.
+
+Navigation, charts, period and drill-down links, the invoice preview drawer and
+search (`Ctrl + K`) work in the preview. Saving, filter forms and exports
+require the live application, and the preview says so when they are used. To
+enable the preview, set the repository's **Settings → Pages → Source** to
+**GitHub Actions** once. An optional repository variable `LIVE_DEMO_URL` adds a
+link from the preview to the live (Render) demonstration.
+
+## 14. Repository structure
+
+```
+config/                 settings, URL routing, WSGI
+apps/
+  accounts/             users, roles, authentication
+  catalog/              lookup lists, custom fields
+  purchases/            invoices, items, units, import/export, asset register
+  analytics/            aggregations and chart data
+  administration/       people and list management
+  core/                 dashboard, search, help, operations commands
+templates/              server-rendered pages and partials
+static/                 CSS design system, JavaScript, vendored libraries, fonts
+deploy/                 Nginx, Gunicorn, systemd, setup/update scripts, Render
+.github/workflows/      static preview build and publication (GitHub Pages)
+DEPLOYMENT.md           installation and operations guide
+render.yaml             Render Blueprint (demonstration)
+```
+
+## 15. Limitations and future work
+
+**Current limitations**
+
+- SQLite suits a single department. Institute-wide use would call for PostgreSQL,
+  which the ORM supports without changes to application code.
+- Warranty and AMC renewals overwrite the previous end date; there is no
+  renewal history.
+- Each purchase holds a single attachment.
+
+**Planned work**
+
+- Google Workspace sign-in (the account model already accommodates it)
+- email reminders before warranties expire
+- per-unit maintenance logs
+- formal handover and disposal workflows with approval references
+- multiple attachments per purchase
+- printable QR asset labels to speed up physical verification
+
+---
+
+*Developed for the Department of Computer Science & Information Systems,
+Birla Institute of Technology and Science, Pilani.*

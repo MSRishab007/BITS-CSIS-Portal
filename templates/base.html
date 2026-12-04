@@ -1,5 +1,5 @@
 {% load static %}<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if STATIC_PREVIEW %} data-preview="static"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -84,7 +84,9 @@
       <strong>{{ DEPARTMENT_SHORT }} · {{ PORTAL_NAME }}</strong>
       <button class="btn btn-ghost btn-sm btn-icon" style="margin-left:auto" @click="$dispatch('open-cmdk')" aria-label="Search">{% include "partials/icon.html" with name="search" %}</button>
     </div>
-    {% if DEMO_MODE %}<div class="demo-banner" role="note"><span class="tri-dots"><i></i><i></i><i></i></span>
+    {% if STATIC_PREVIEW %}<div class="demo-banner preview-banner" role="note"><span class="tri-dots"><i></i><i></i><i></i></span>
+      <span><strong>Static preview</strong> · sample data, viewed as the Head of Department. Browse freely; saving, filter forms and exports need the live portal.{% if STATIC_PREVIEW_LIVE %} <a href="{{ STATIC_PREVIEW_LIVE }}">Open the live demo →</a>{% endif %}</span></div>
+    {% elif DEMO_MODE %}<div class="demo-banner" role="note"><span class="tri-dots"><i></i><i></i><i></i></span>
       <span><strong>Demo</strong> · sample data only. Anything you add may be reset when the demo server restarts.</span></div>{% endif %}
     <main class="content" id="content">
       {% block content %}{% endblock %}
@@ -95,7 +97,7 @@
 
 {# ---- Command menu (Ctrl+K) ---- #}
 {{ CMDK_PAGES|json_script:"cmdk-pages" }}
-<div x-data="cmdk" data-url="{% url 'core:search' %}" @keydown.escape.window="open = false">
+<div x-data="cmdk" data-url="{% url 'core:search' %}"{% if STATIC_PREVIEW %} data-index="{% static 'search-index.json' %}"{% endif %} @keydown.escape.window="open = false">
   <template x-if="open">
     <div class="cmdk-backdrop" @click.self="open = false"
          x-transition:enter="t-enter" x-transition:enter-start="t-pop-from" x-transition:enter-end="t-to">

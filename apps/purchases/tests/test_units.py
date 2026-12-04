@@ -352,3 +352,24 @@ class DemoTests(TestCase):
 
     def test_no_demo_helpers_normally(self):
         self.assertNotContains(self.client.get(reverse("accounts:login")), "Demo accounts")
+
+
+class StaticSiteTests(UnitTestBase):
+    def test_build_static_site(self):
+        import tempfile
+        from pathlib import Path
+
+        from django.core.management import call_command
+        item = self.make_item(owner=self.f1, serials=["SN-STATIC-1"], quantity=1)
+        out = Path(tempfile.mkdtemp()) / "site"
+        call_command("build_static_site", out=str(out), base="/Portal/", user="hod", stdout=io.StringIO())
+        home = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-preview="static"', home)
+        self.assertIn('href="/Portal/static/css/', home)
+        self.assertIn('href="/Portal/purchases/"', home)
+        self.assertNotIn('href="/purchases/', home)                  # every app link points into the site
+        detail = (out / "purchases" / str(item.purchase_id) / "index.html").read_text(encoding="utf-8")
+        self.assertIn("SN-STATIC-1", detail)
+        self.assertIn('data-static-blocked="1"', detail)              # e.g. Delete: needs the live portal
+        self.assertTrue((out / "static" / "search-index.json").exists())
+        self.assertTrue((out / "purchases" / "bulk" / "template.xlsx").exists())

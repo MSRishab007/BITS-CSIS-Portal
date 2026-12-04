@@ -111,7 +111,7 @@ class Command(BaseCommand):
             vendor = rng.choice(vendors)
             p = Purchase.objects.create(
                 owner=owner, vendor=vendor, created_by=owner, invoice_number=f"{vendor.name[:3].upper()}/{day:%y}/{4100 + i}",
-                invoice_date=day, order_number=f"PO/CSIS/{day:%Y}/{200 + i}", order_date=day - datetime.timedelta(days=rng.randint(7, 30)),
+                invoice_date=day, order_number=f"CSIS/{day:%Y}/{200 + i}", order_date=day - datetime.timedelta(days=rng.randint(7, 30)),
                 purchase_date=day, delivery_date=day + datetime.timedelta(days=rng.randint(2, 15)), bill_amount=Decimal("0"))
             total = Decimal("0")
             for _ in range(rng.choice([1, 1, 2, 2, 3])):

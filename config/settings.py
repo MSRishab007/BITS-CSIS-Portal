@@ -52,6 +52,9 @@ if RENDER_HOST:
 # Demo deployments: shows a banner and the demo sign-in details, and lets
 # `manage.py seed_demo` fill an empty database with sample data.
 DEMO_MODE = env("DEMO_MODE")
+# Set only while `manage.py build_static_site` renders the read-only GitHub Pages copy.
+STATIC_PREVIEW = False
+STATIC_PREVIEW_LIVE = ""
 
 INSTALLED_APPS = [
     "django.contrib.admin",

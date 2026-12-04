@@ -236,3 +236,29 @@ re-apply the Blueprint. The sample data is then added only once.
 
 `DEMO_MODE` must stay **off** on the college server (it shows demo passwords on
 the sign-in page).
+
+---
+
+## Static preview on GitHub Pages
+
+A read-only copy of the portal with sample data, rebuilt on every push to `main`
+by `.github/workflows/pages.yml`.
+
+1. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Push to `main` (or run the workflow from the **Actions** tab).
+3. The site appears at `https://<owner>.github.io/BITS-CSIS-Portal/`.
+
+Optional: **Settings → Secrets and variables → Actions → Variables**, add
+`LIVE_DEMO_URL` (e.g. the Render address) to show a link to the live demo.
+
+To build it locally:
+
+```bash
+export DATABASE_PATH=/tmp/preview.sqlite3
+python manage.py migrate && python manage.py seed_demo
+python manage.py build_static_site --out _site --base /
+python -m http.server --directory _site 8080      # open http://localhost:8080/
+```
+
+The preview never contains real data: it is built from a fresh sample database
+on GitHub's servers.

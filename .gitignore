@@ -34,3 +34,6 @@ Thumbs.db
 
 # Frontend (for later)
 node_modules/
+
+# Static preview build output
+_site/

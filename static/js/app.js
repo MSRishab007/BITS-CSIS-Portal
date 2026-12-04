@@ -177,6 +177,33 @@
   document.addEventListener("DOMContentLoaded", () => init());
   window.addEventListener("resize", () => document.querySelectorAll(".nav").forEach((n) => placeNav(n, null, false)));
 
+  // ---------------------------------------------------------------- static preview (GitHub Pages)
+  // The read-only copy has no server: stop form submits and server-only links
+  // and say why, instead of failing with a 404.
+  if (document.documentElement.dataset.preview === "static") {
+    const note = (text) => {
+      let t = document.getElementById("preview-note");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "preview-note"; t.className = "preview-note"; t.setAttribute("role", "status");
+        document.body.appendChild(t);
+      }
+      t.textContent = text;
+      t.classList.remove("show"); void t.offsetWidth; t.classList.add("show");
+      clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("show"), 3200);
+    };
+    document.addEventListener("submit", (e) => {
+      e.preventDefault(); e.stopImmediatePropagation();
+      note("This is a read-only preview: saving and filter forms work in the live portal.");
+    }, true);
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-static-blocked]");
+      if (!a) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      note("That page needs the live portal (it changes data or downloads a file).");
+    }, true);
+  }
+
   // ---------------------------------------------------------------- loading placeholders
   // A slow page change shows a skeleton of the next page; a slow filter
   // change (same page) keeps the current page and shimmers its cards.
@@ -375,8 +402,10 @@
     // Ctrl+K / ⌘K command menu: pages + live search of invoices, vendors, people.
     Alpine.data("cmdk", () => ({
       open: false, q: "", results: [], active: 0, loading: false, url: "", pages: [], timer: null,
+      indexUrl: "", index: null,
       init() {
         this.url = this.$el.dataset.url;
+        this.indexUrl = this.$el.dataset.index || "";   // static preview: saved search index
         this.pages = JSON.parse(document.getElementById("cmdk-pages").textContent);
         this.results = this.pageMatches("");
         window.addEventListener("keydown", (e) => {
@@ -408,9 +437,16 @@
         this.loading = true;
         this.timer = setTimeout(async () => {
           try {
-            const res = await fetch(`${this.url}?q=${encodeURIComponent(q)}`, { credentials: "same-origin" });
-            const data = await res.json();
-            if (this.q.trim() === q) this.results = [...pages, ...data.results];
+            let found;
+            if (this.indexUrl) {   // static preview: search a saved index instead of the server
+              this.index = this.index || await (await fetch(this.indexUrl)).json();
+              const needle = q.toLowerCase();
+              found = this.index.filter((r) => (r.label + " " + r.sub).toLowerCase().includes(needle)).slice(0, 12);
+            } else {
+              const res = await fetch(`${this.url}?q=${encodeURIComponent(q)}`, { credentials: "same-origin" });
+              found = (await res.json()).results;
+            }
+            if (this.q.trim() === q) this.results = [...pages, ...found];
           } catch (e) { /* offline: keep page matches */ }
           this.loading = false;
         }, 150);

@@ -1,0 +1,64 @@
+# Builds the read-only preview of the portal (sample data) and publishes it
+# on GitHub Pages: https://<owner>.github.io/<repository>/
+#
+# One-time setup: repository Settings → Pages → Build and deployment →
+# Source: "GitHub Actions". Runs on every push to main, or by hand from the
+# Actions tab ("Run workflow").
+name: Static preview (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: preview-build-only-not-secret
+      DEBUG: "false"
+      DATABASE_PATH: /tmp/preview.sqlite3
+      MEDIA_ROOT: /tmp/preview-media
+      LOG_DIR: /tmp/preview-logs
+      ALLOWED_EMAIL_DOMAINS: pilani.bits-pilani.ac.in
+      # Optional: link the banner to a live demo, e.g. the Render deployment.
+      LIVE_DEMO_URL: ${{ vars.LIVE_DEMO_URL }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Sample database
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo
+      - name: Render the site
+        run: >
+          python manage.py build_static_site --out _site
+          --base "/${{ github.event.repository.name }}/"
+          --live-demo "$LIVE_DEMO_URL"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

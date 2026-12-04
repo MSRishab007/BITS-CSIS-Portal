@@ -9,7 +9,7 @@
   <link rel="preload" href="{% static 'vendor/geist/geist-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {# htmx: swap only the page content on navigation (sidebar stays, animated transitions) #}
-  <meta name="htmx-config" content='{"globalViewTransitions": true, "historyCacheSize": 0, "refreshOnHistoryMiss": true, "scrollBehavior": "instant", "includeIndicatorStyles": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "...", "swap": true}]}'>
+  <meta name="htmx-config" content='{"globalViewTransitions": true, "scrollIntoViewOnBoost": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true, "scrollBehavior": "instant", "includeIndicatorStyles": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "...", "swap": true}]}'>
   <script src="{% static 'vendor/htmx/htmx-2.0.11.min.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
   <script src="{% static 'js/purchase-form.js' %}"></script>
@@ -69,6 +69,7 @@
         <button type="button" class="btn btn-ghost btn-sm btn-icon collapse-btn" @click="collapsed = !collapsed" :title="collapsed ? 'Expand menu' : 'Collapse menu'">{% include "partials/icon.html" with name="sidebar" %}</button>
       </div>
       <div class="foot-links">
+        <a href="{% url 'core:help' %}">Help</a>
         <a href="{% url 'accounts:password_change' %}">Password</a>
         <form method="post" action="{% url 'accounts:logout' %}" class="inline" hx-boost="false">{% csrf_token %}<button type="submit" class="link">Sign out</button></form>
       </div>
@@ -83,6 +84,8 @@
       <strong>{{ DEPARTMENT_SHORT }} · {{ PORTAL_NAME }}</strong>
       <button class="btn btn-ghost btn-sm btn-icon" style="margin-left:auto" @click="$dispatch('open-cmdk')" aria-label="Search">{% include "partials/icon.html" with name="search" %}</button>
     </div>
+    {% if DEMO_MODE %}<div class="demo-banner" role="note"><span class="tri-dots"><i></i><i></i><i></i></span>
+      <span><strong>Demo</strong> · sample data only. Anything you add may be reset when the demo server restarts.</span></div>{% endif %}
     <main class="content" id="content">
       {% block content %}{% endblock %}
       {% include "partials/toasts.html" %}

@@ -8,6 +8,7 @@ def portal(request):
         "PORTAL_NAME": settings.PORTAL_NAME,
         "DEPARTMENT_NAME": settings.DEPARTMENT_NAME,
         "DEPARTMENT_SHORT": getattr(settings, "DEPARTMENT_SHORT", ""),
+        "DEMO_MODE": getattr(settings, "DEMO_MODE", False),
     }
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
@@ -20,6 +21,8 @@ def portal(request):
             {"label": "Asset register", "url": reverse("assets:register"), "icon": "server",
              "keywords": "inventory units servers serial ip stock verification"},
             {"label": "Bulk upload", "url": reverse("purchases:bulk_upload"), "icon": "file", "keywords": "excel import csv"},
+            {"label": "Help: how to use the portal", "url": reverse("core:help"), "icon": "file",
+             "keywords": "guide how to faq manual"},
             {"label": "Change password", "url": reverse("accounts:password_change"), "icon": "key", "keywords": "password"},
         ]
         if user.can_manage_faculty:

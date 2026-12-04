@@ -1,3 +1,6 @@
+import os
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.urls import reverse_lazy
@@ -9,6 +12,13 @@ class LoginView(auth_views.LoginView):
     template_name = "accounts/login.html"
     authentication_form = LoginForm
     redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if settings.DEMO_MODE:  # one-click sign-in buttons for the demo accounts
+            context["demo_password"] = os.environ.get("DEMO_PASSWORD", "Demo-pass-2026")
+            context["demo_accounts"] = [("head.csis", "HoD"), ("anita.sharma", "Faculty"), ("admin", "Admin")]
+        return context
 
 
 class LogoutView(auth_views.LogoutView):

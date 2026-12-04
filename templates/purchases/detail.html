@@ -80,7 +80,7 @@
         <thead><tr><th>#</th><th>Serial / tag</th><th>Network</th><th>OS</th><th>Administered by</th><th>Location</th><th>Condition</th><th>Verified</th></tr></thead>
         <tbody>
         {% for u in it.units.all %}
-          <tr {% if forloop.counter > 6 %}x-show="all" x-cloak{% endif %} class="{% if u.status == 'DISPOSED' or u.status == 'TRANSFERRED' %}row-faded{% endif %}">
+          <tr style="--i: {{ forloop.counter0 }}" {% if forloop.counter > 6 %}x-show="all" x-cloak x-transition.opacity.duration.250ms{% endif %} class="{% if u.status == 'DISPOSED' or u.status == 'TRANSFERRED' %}row-faded{% endif %}">
             <td class="muted num">{{ forloop.counter }}</td>
             <td><span class="mono">{{ u.serial_number|default:"—" }}</span>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>
             <td>{% if u.hostname %}<div>{{ u.hostname }}</div>{% endif %}{% if u.ip_address %}<div class="small mono muted">{{ u.ip_address }}</div>{% endif %}{% if not u.hostname and not u.ip_address %}<span class="muted">—</span>{% endif %}</td>

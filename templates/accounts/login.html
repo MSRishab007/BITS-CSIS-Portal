@@ -18,6 +18,18 @@
     <button type="submit" class="btn btn-primary btn-block" :disabled="busy"><span x-text="busy ? 'Signing in…' : 'Sign in'">Sign in</span></button>
   </form>
 
+  {% if DEMO_MODE %}
+  <div class="demo-logins" x-data>
+    <div class="demo-logins-head"><strong>Demo accounts</strong><span class="muted small">password <code>{{ demo_password }}</code></span></div>
+    <div class="demo-logins-list">
+      {% for username, label in demo_accounts %}
+      <button type="button" class="demo-login" @click="document.getElementById('id_username').value = '{{ username }}'; document.getElementById('id_password').value = '{{ demo_password|escapejs }}'; $el.closest('.auth-card, body').querySelector('form button[type=submit]').click()">
+        <span class="avatar">{{ label|slice:":1" }}</span><span><strong>{{ label }}</strong><small>{{ username }}</small></span></button>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
   {# Google sign-in placeholder: becomes the real flow when Google login is added. #}
   <div x-data="{ open: false }" @keydown.escape.window="open = false">
     <div class="divider-or"><span>or</span></div>

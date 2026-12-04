@@ -286,3 +286,69 @@ class UndatedRecordsTests(UnitTestBase):
         self.client.force_login(self.f1)
         r = self.client.get(reverse("purchases:detail", args=[new.pk]))
         self.assertNotContains(r, "Removed")
+
+
+class AttentionAndChecksTests(UnitTestBase):
+    def test_shared_ip_is_flagged_not_blocked(self):
+        from apps.purchases.models import shared_ips
+        a = self.make_item(quantity=1, invoice="A")
+        b = self.make_item(quantity=1, invoice="B")
+        for item in (a, b):
+            u = item.units.get()
+            u.ip_address = "172.24.16.88"
+            u.save()
+        self.assertEqual(list(shared_ips(Asset.objects.all())), ["172.24.16.88"])
+        self.client.force_login(self.f1)
+        r = self.client.get(reverse("assets:register"), {"check": "shared_ip"})
+        self.assertContains(r, "title=\"Another unit in service has 172.24.16.88\"", count=2)
+        r = self.client.get(reverse("purchases:units", args=[a.purchase_id, a.pk]))
+        self.assertContains(r, "IP address used by more than one unit")
+        # a disposed unit no longer counts
+        u = b.units.get()
+        u.status = Asset.Status.DISPOSED
+        u.save()
+        self.assertEqual(shared_ips(Asset.objects.all()), {})
+
+    def test_dashboard_attention_panel(self):
+        item = self.make_item(quantity=3)
+        first, second, third = item.units.order_by("id")
+        first.condition = Asset.Condition.NOT_WORKING
+        first.save()
+        second.last_verified_on = datetime.date.today()
+        second.save()
+        self.client.force_login(self.f1)
+        r = self.client.get(reverse("core:home"))
+        rows = {row["label"]: row["n"] for row in r.context["attention"]["rows"]}
+        self.assertEqual(rows["Not working"], 1)
+        self.assertEqual(rows["Not verified this year"], 2)
+        self.assertContains(r, "Needs attention")
+        r = self.client.get(reverse("assets:register"), {"check": "unverified"})
+        self.assertEqual(r.context["page"].paginator.count, 2)
+
+    def test_help_page(self):
+        self.client.force_login(self.f1)
+        r = self.client.get(reverse("core:help"))
+        self.assertContains(r, "How to use the portal")
+        self.assertNotContains(r, "For HoD &amp; Admin")
+        self.client.force_login(self.hod)
+        self.assertContains(self.client.get(reverse("core:help")), "For HoD &amp; Admin")
+
+
+class DemoTests(TestCase):
+    def test_seed_demo_fills_an_empty_database_once(self):
+        from django.core.management import call_command
+        call_command("seed_demo", stdout=io.StringIO())
+        self.assertEqual(Purchase.objects.count(), 46)  # 45 invoices + the cluster record
+        self.assertTrue(Asset.objects.filter(serial_number="8DX3LP3").exists())
+        call_command("seed_demo", stdout=io.StringIO())
+        self.assertEqual(Purchase.objects.count(), 46)
+        self.assertTrue(User.objects.get(username="head.csis").check_password("Demo-pass-2026"))
+
+    @override_settings(DEMO_MODE=True)
+    def test_demo_mode_sign_in_helpers(self):
+        r = self.client.get(reverse("accounts:login"))
+        self.assertContains(r, "Demo accounts")
+        self.assertContains(r, "Demo-pass-2026")
+
+    def test_no_demo_helpers_normally(self):
+        self.assertNotContains(self.client.get(reverse("accounts:login")), "Demo accounts")

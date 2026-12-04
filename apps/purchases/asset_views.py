@@ -27,7 +27,13 @@ from openpyxl.utils import get_column_letter
 from apps.catalog.models import Category, Venue
 
 from .forms import UnitFormSet
-from .models import Asset, PurchaseItem, can_edit_purchase
+from .models import Asset, PurchaseItem, can_edit_purchase, shared_ips
+
+
+def fy_start(today=None) -> datetime.date:
+    """1 April of the current financial year."""
+    today = today or timezone.localdate()
+    return datetime.date(today.year if today.month >= 4 else today.year - 1, 4, 1)
 
 PAGE_SIZE = 50
 
@@ -44,8 +50,10 @@ class AssetFilter:
     status: str = "active"      # active (in service) | all | one Asset.Status value
     venue: int | None = None
     warranty: str = ""          # "" | active | expiring | expired | unknown
+    check: str = ""             # "" | unverified (not checked this financial year) | shared_ip
 
     STATUS_CHOICES = [("active", "In service"), ("all", "All, incl. disposed")] + list(Asset.Status.choices)
+    CHECK_CHOICES = [("", "No check"), ("unverified", "Not verified this year"), ("shared_ip", "IP used twice")]
     WARRANTY_CHOICES = [("", "Any warranty"), ("active", "Under warranty"), ("expiring", "Ending in 90 days"),
                         ("expired", "Expired"), ("unknown", "Not recorded")]
 
@@ -58,9 +66,13 @@ class AssetFilter:
         f.status = status if status in dict(cls.STATUS_CHOICES) else "active"
         f.venue = int(g["venue"]) if g.get("venue", "").isdigit() else None
         f.warranty = g.get("warranty", "") if g.get("warranty", "") in dict(cls.WARRANTY_CHOICES) else ""
+        f.check = g.get("check", "") if g.get("check", "") in dict(cls.CHECK_CHOICES) else ""
         return f
 
+    _user = None
+
     def units(self, user):
+        self._user = user
         qs = Asset.objects.visible_to(user)
         if self.q:
             q = self.q
@@ -81,6 +93,12 @@ class AssetFilter:
             qs = qs.filter(status=self.status)
         if self.venue:
             qs = qs.filter(venue_id=self.venue)
+        if self.check == "unverified":
+            qs = qs.filter(Q(last_verified_on__isnull=True) | Q(last_verified_on__lt=fy_start()))
+        elif self.check == "shared_ip":
+            ids = [pk for pks in shared_ips(Asset.objects.visible_to(self._user)).values() for pk in pks] \
+                if self._user else []
+            qs = qs.filter(pk__in=ids)
         if self.warranty:
             today = timezone.localdate()
             soon = today + datetime.timedelta(days=90)
@@ -99,7 +117,7 @@ class AssetFilter:
             params.append(("q", self.q))
         if "category" not in drop:
             params += [("category", c) for c in self.category]
-        for name in ("condition", "venue", "warranty"):
+        for name in ("condition", "venue", "warranty", "check"):
             value = getattr(self, name)
             if value and name not in drop:
                 params.append((name, value))
@@ -109,7 +127,7 @@ class AssetFilter:
 
     @property
     def is_filtered(self) -> bool:
-        return bool(self.q or self.category or self.condition or self.venue or self.warranty
+        return bool(self.q or self.category or self.condition or self.venue or self.warranty or self.check
                     or self.status != "active")
 
     def describe(self) -> list[tuple[str, str]]:
@@ -126,6 +144,8 @@ class AssetFilter:
             rows.append(("Venue", Venue.objects.filter(pk=self.venue).values_list("name", flat=True).first() or ""))
         if self.warranty:
             rows.append(("Warranty", dict(self.WARRANTY_CHOICES)[self.warranty]))
+        if self.check:
+            rows.append(("Check", dict(self.CHECK_CHOICES)[self.check]))
         return rows
 
 
@@ -154,6 +174,7 @@ def asset_register(request):
         "categories": Category.objects.active(),
         "venues": Venue.objects.filter(units__in=Asset.objects.visible_to(request.user)).distinct().order_by("name"),
         "conditions": Asset.Condition.choices,
+        "shared": set(shared_ips(Asset.objects.visible_to(request.user))),
     })
 
 
@@ -281,6 +302,19 @@ def _suggestions(user):
     }
 
 
+def _ip_clashes(item, user) -> list[str]:
+    """'172.24.16.88 (also on Dell R740 XD D42G153)' for this item's units whose IP is used elsewhere."""
+    shared = shared_ips(Asset.objects.all())
+    mine = set(item.units.values_list("pk", flat=True))
+    out = []
+    for ip, ids in shared.items():
+        if mine & set(ids):
+            others = Asset.objects.filter(pk__in=set(ids) - mine).select_related("item")[:2]
+            where = ", ".join(f"{o.item.item_name} {o.label}" for o in others) or "another unit of this item"
+            out.append(f"{ip} (also on {where})")
+    return out
+
+
 GRID_COLUMNS = [  # (field, width class) in the order shown
     ("serial_number", "w-md"), ("asset_tag", "w-sm"), ("hostname", "w-sm"), ("ip_address", "w-md"),
     ("mac_address", "w-md"), ("operating_system", "w-md"), ("administered_by", "w-lg"), ("venue_name", "w-lg"),
@@ -320,6 +354,10 @@ def item_units(request, pk, item_pk):
                     item.quantity = remaining
                     item.save(update_fields=["quantity", "updated_at"])
                 messages.success(request, f"Saved {remaining} unit{'s' * (remaining != 1)} of {item.item_name}.")
+                clashes = _ip_clashes(item, request.user)
+                if clashes:
+                    messages.warning(request, "IP address also used by another unit in service: " + "; ".join(clashes)
+                                     + ". Check it isn't a typo or an old record.")
                 return redirect("purchases:detail", pk=purchase.pk)
             transaction.set_rollback(True)  # undo venues typed on rows that failed
 
@@ -328,6 +366,7 @@ def item_units(request, pk, item_pk):
             for bound in form.fields.values():
                 bound.disabled = True
     return render(request, "purchases/units.html", {
+        "ip_clashes": _ip_clashes(item, request.user) if request.method == "GET" else [],
         "grid_columns": GRID_COLUMNS,
         "item": item, "purchase": purchase, "formset": formset, "can_edit": can_edit,
         "suggestions": _suggestions(request.user), "today": timezone.localdate(),

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Help{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Help</div>
+    <h1>How to use the portal</h1>
+    <p>Everything in a few minutes. Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to jump to a page or find an invoice, serial number or IP.</p>
+  </div>
+</div>
+
+<div class="help" x-data="helpToc">
+  <nav class="help-toc" aria-label="On this page">
+    <span class="help-toc-ink" :style="ink"></span>
+    <a href="#start" :class="active === 'start' && 'on'">Getting started</a>
+    <a href="#purchase" :class="active === 'purchase' && 'on'">Recording a purchase</a>
+    <a href="#existing" :class="active === 'existing' && 'on'">Equipment without a bill</a>
+    <a href="#units" :class="active === 'units' && 'on'">Units: serials, IPs, location</a>
+    <a href="#bulk" :class="active === 'bulk' && 'on'">Bulk upload</a>
+    <a href="#register" :class="active === 'register' && 'on'">Asset register &amp; stock check</a>
+    <a href="#analytics" :class="active === 'analytics' && 'on'">Analytics &amp; export</a>
+    {% if user.can_manage_faculty %}<a href="#manage" :class="active === 'manage' && 'on'">For HoD &amp; Admin</a>{% endif %}
+    <a href="#faq" :class="active === 'faq' && 'on'">Questions</a>
+  </nav>
+
+  <div class="help-body">
+    <section class="card help-sec" id="start">
+      <h2><span class="help-num">1</span> Getting started</h2>
+      <ul>
+        <li>Sign in with your username or BITS email. Your first password is given by the HoD or Admin; you'll be asked to change it.</li>
+        <li>{% if user.can_view_all_records %}You can see every faculty member's records.{% else %}You see only the purchases you recorded or that were recorded for you.{% endif %}</li>
+        <li>The <strong>Dashboard</strong> shows this financial year (1 April – 31 March) and anything that needs attention.</li>
+      </ul>
+    </section>
+
+    <section class="card help-sec" id="purchase">
+      <h2><span class="help-num">2</span> Recording a purchase</h2>
+      <ol>
+        <li>Click <strong>New purchase</strong>. Enter the invoice number, vendor, dates and bill amount. Start typing a vendor to pick an existing one, or type a new name.</li>
+        <li>Add one row per kind of item. Several identical units? Set the <strong>quantity</strong> and list their serial numbers, one per line.</li>
+        <li>For computers and servers, fill the <strong>hardware specification</strong> (CPU, RAM, GPU, storage). It feeds the compute-capacity figures.</li>
+        <li>Attach the bill as a PDF or photo if you have it, then <strong>Save</strong>.</li>
+      </ol>
+      <p class="help-tip">Already recorded this invoice? Type its number: the box offers your past invoices so you can add items to them instead.</p>
+    </section>
+
+    <section class="card help-sec" id="existing">
+      <h2><span class="help-num">3</span> Equipment without a bill</h2>
+      <p>For machines bought before the portal, choose <strong>Existing asset</strong> at the top of the form (or <em>Add existing asset</em> in the Asset register). Vendor, invoice, date and amount become optional; fill whatever is known. Use the funding source <em>Not recorded</em> if it isn't known.</p>
+    </section>
+
+    <section class="card help-sec" id="units">
+      <h2><span class="help-num">4</span> Units: serials, IPs, location</h2>
+      <p>Every physical unit has its own record. On an invoice page, click <strong>Edit units</strong> next to an item to fill, per unit:</p>
+      <div class="help-chips"><span>Serial / service tag</span><span>Asset tag</span><span>Hostname</span><span>IP &amp; MAC</span><span>Installed OS</span><span>Administered by</span><span>Venue, rack, position</span><span>Role</span><span>Condition</span><span>Status</span><span>Last verified</span></div>
+      <ul>
+        <li>The <strong>↓</strong> button in a column heading copies the first row to every row.</li>
+        <li><strong>Condition</strong> is whether it works; <strong>Status</strong> is where it is in its life (in use, spare, transferred, disposed).</li>
+        <li>Handing a machine over? Change <em>Administered by</em>. The change history keeps who it was before.</li>
+      </ul>
+    </section>
+
+    <section class="card help-sec" id="bulk">
+      <h2><span class="help-num">5</span> Bulk upload</h2>
+      <ol>
+        <li>Download the Excel template from <a href="{% url 'purchases:bulk_upload' %}">Bulk upload</a>. One row per item; repeat the invoice details on each row of the same invoice.</li>
+        <li>For several units, put one value per unit in the light-blue columns, separated by <code>;</code>, e.g. <code>8DX3LP3; 7DX3LP3</code>. A single OS or venue applies to all units.</li>
+        <li>Upload. You'll see every problem, with its row and column, or a preview. Nothing is saved until you confirm, and then it's all-or-nothing (an atomic transaction).</li>
+      </ol>
+      <p class="help-tip">Columns copied from the department's old inventory sheet ("OEM Make &amp; Model", "Room No.", "IP Address"…) are recognised.</p>
+    </section>
+
+    <section class="card help-sec" id="register">
+      <h2><span class="help-num">6</span> Asset register &amp; stock check</h2>
+      <ul>
+        <li>The <a href="{% url 'assets:register' %}">Asset register</a> lists every unit. Click a condition tile to filter; use <em>Check → Not verified this year</em> for the annual stock verification.</li>
+        <li>During a stock check, open an item's units and use <strong>Mark all verified today</strong>.</li>
+        <li><strong>Export to Excel</strong> gives the same columns as the department's inventory sheet.</li>
+      </ul>
+    </section>
+
+    <section class="card help-sec" id="analytics">
+      <h2><span class="help-num">7</span> Analytics &amp; export</h2>
+      <p>Choose a period and any categories or funding sources. Click a bar or slice to narrow to it. <em>Export to Excel</em> downloads exactly what's shown.</p>
+    </section>
+
+    {% if user.can_manage_faculty %}
+    <section class="card help-sec" id="manage">
+      <h2><span class="help-num">8</span> For HoD &amp; Admin</h2>
+      <ul>
+        <li><a href="{% url 'administration:people' %}">People</a>: add faculty one by one or paste a list. The portal makes a password and shows it once; reset it from the same page.</li>
+        <li><a href="{% url 'administration:lookups_home' %}">Lists &amp; fields</a>: categories, types, funding sources, venues, vendors and custom fields. Entries are hidden, never deleted, so old records stay correct.</li>
+        <li>Recording for someone else: choose them under <em>Purchased by</em> on the form.</li>
+      </ul>
+    </section>
+    {% endif %}
+
+    <section class="card help-sec" id="faq">
+      <h2><span class="help-num">?</span> Questions</h2>
+      <div class="faq">
+        <details><summary>I made a mistake. Can I fix it?</summary><p>Yes: open the invoice and click <em>Edit</em>, or <em>Edit units</em> for per-unit details. Every change is kept in the change history with who and when.</p></details>
+        <details><summary>The portal says a serial number is already recorded.</summary><p>Serial numbers and asset tags are unique across the portal so a machine can't be entered twice. The message says where it's recorded.</p></details>
+        <details><summary>Why can't I lower an item's quantity?</summary><p>The units that would be removed already have details (IP, serial…). Remove the right units on the Units page instead.</p></details>
+        <details><summary>I'm locked out.</summary><p>Five wrong passwords lock the account for 15 minutes. Ask the HoD or Admin to reset your password if you've forgotten it.</p></details>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

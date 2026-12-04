@@ -11,7 +11,7 @@
       <svg viewBox="-90 -90 180 180" role="img" aria-label="{{ title }}">
         <circle class="track" r="70"></circle>
         {% for s in segs %}
-        <circle class="seg" r="70" stroke="{{ s.color }}" stroke-dashoffset="{{ s.offset }}"
+        <circle class="seg" r="70" stroke="{{ s.color }}" stroke-dashoffset="{{ s.offset }}" data-key="{{ s.label }}"
                 style="--len: {{ s.len }}; --i: {{ s.i }}" :class="hot === {{ s.i }} && 'hot'"
                 @mouseenter="hot = {{ s.i }}" @mouseleave="hot = null"><title>{{ s.label }}: ₹{{ s.value|inr }} ({{ s.share }}%)</title></circle>
         {% endfor %}

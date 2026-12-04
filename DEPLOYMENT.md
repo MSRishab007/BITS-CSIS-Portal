@@ -206,3 +206,33 @@ configuration and restarts gracefully, then confirms the site answers.
 | `scripts/setup.sh` | first-time setup |
 | `scripts/update.sh` | deploy a new version |
 | `scripts/offsite-copy.sh` | copy backups to another machine |
+
+---
+
+## Demo on Render (before the college server)
+
+`render.yaml` describes a demo deployment on [Render](https://render.com).
+
+1. Push the repository to GitHub (already done).
+2. In Render: **New → Blueprint**, connect GitHub, pick `BITS-CSIS-Portal`, then **Apply**.
+3. Wait for the first deploy (about 3–5 minutes). The site is at
+   `https://bits-csis-portal.onrender.com` (or the name Render shows).
+4. The sign-in page shows one-click buttons for the demo accounts
+   (`head.csis`, `anita.sharma`, `admin`; password `Demo-pass-2026`, set by
+   `DEMO_PASSWORD`).
+
+What happens on each start (`deploy/render/start.sh`): migrations run, and with
+`DEMO_MODE=true`, `manage.py seed_demo` fills an *empty* database with sample
+data (45 invoices, ~300 units, the CSIS GPU cluster). Python version comes from
+`.python-version`.
+
+**Free plan limits:** the service sleeps after 15 minutes without visitors (the
+next visit waits about a minute), and its files are temporary, so the database
+and any uploaded bills are reset on every restart or deploy. Don't enter real data.
+
+**To keep data:** in `render.yaml` change `plan: free` to `plan: starter`,
+uncomment the `disk:` block and the `DATABASE_PATH` / `MEDIA_ROOT` lines, and
+re-apply the Blueprint. The sample data is then added only once.
+
+`DEMO_MODE` must stay **off** on the college server (it shows demo passwords on
+the sign-in page).

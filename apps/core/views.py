@@ -1,8 +1,11 @@
+import datetime
+
 from django.contrib.auth.decorators import login_required
 from django.db import connection
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 
@@ -75,12 +78,47 @@ def home(request):
         "ticks": ticks,
         "by_category": by_category,
         "donut_category": donut(by_category),
+        "attention": _attention(user, today),
         "expiring": items.warranty_expiring(60).select_related("purchase").order_by("warranty_end_date")[:5],
         "expiring_30": items.warranty_expiring(30).count(),
         "recent": purchases.select_related("vendor", "owner").annotate(item_count=Count("items"))
         .order_by("-created_at")[:6],
         "querystring": "period=this_fy",
     })
+
+
+def _attention(user, today):
+    """Things on the dashboard that need someone to act, each linking to the asset register."""
+    from apps.purchases.asset_views import fy_start
+    from apps.purchases.models import shared_ips
+
+    units = Asset.objects.visible_to(user)
+    live = units.in_service()
+    register = reverse("assets:register")
+    counts = dict(live.values_list("condition").annotate(n=Count("pk")))
+    soon = today + datetime.timedelta(days=90)
+    expiring_units = live.filter(item__warranty_end_date__gte=today, item__warranty_end_date__lte=soon).count()
+    unverified = live.filter(Q(last_verified_on__isnull=True) | Q(last_verified_on__lt=fy_start(today))).count()
+    shared = shared_ips(units)
+    rows = [
+        ("error", "Not working", counts.get(Asset.Condition.NOT_WORKING, 0), "units", f"{register}?condition=NOT_WORKING"),
+        ("warn", "Under repair", counts.get(Asset.Condition.REPAIR, 0), "units", f"{register}?condition=REPAIR"),
+        ("warn", "Warranty ending in 90 days", expiring_units, "units", f"{register}?warranty=expiring"),
+        ("warn", "IP address used twice", len(shared), "addresses", f"{register}?check=shared_ip"),
+        ("accent", "Condition not checked", counts.get(Asset.Condition.UNKNOWN, 0), "units",
+         f"{register}?condition=UNKNOWN"),
+        ("accent", "Not verified this year", unverified, "units", f"{register}?check=unverified"),
+    ]
+    return {
+        "rows": [{"tone": t, "label": label, "n": n, "unit": u, "url": url} for t, label, n, u, url in rows if n],
+        "total_units": live.count(),
+    }
+
+
+@require_GET
+@login_required
+def help_page(request):
+    return render(request, "core/help.html")
 
 
 @require_GET

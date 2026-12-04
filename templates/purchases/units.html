@@ -25,6 +25,11 @@
       {% if formset.non_form_errors %}<ul>{% for e in formset.non_form_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>
   {% endif %}
 
+  {% if ip_clashes %}
+  <div class="alert alert-warning alert-icon" role="status">{% include "partials/icon.html" with name="shield" %}
+    <div><strong>IP address used by more than one unit in service.</strong>
+      <div class="small">{{ ip_clashes|join:"; " }}. It may be a typo or an old record; a shared cluster IP is fine.</div></div></div>
+  {% endif %}
   <section class="card">
     <div class="card-head">
       <div><h2>Each unit</h2>

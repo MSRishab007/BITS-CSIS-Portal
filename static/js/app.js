@@ -78,15 +78,18 @@
     if (el.dataset.counted) return;
     el.dataset.counted = "1";
     const target = parseFloat(el.dataset.count);
+    const from = parseFloat(el.dataset.from || "0") || 0;   // set when morphing between filter states
     const decimals = parseInt(el.dataset.decimals || "0", 10);
     const prefix = el.dataset.prefix || "";
     const fmt = (v) => prefix + v.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     if (reduceMotion || !isFinite(target)) { el.textContent = fmt(target || 0); return; }
-    const start = performance.now(), dur = 700;
+    if (from === target) { el.textContent = fmt(target); return; }
+    el.textContent = fmt(from);
+    const start = performance.now(), dur = from ? 600 : 700;
     const tick = (now) => {
       const t = Math.min(1, (now - start) / dur);
       const eased = 1 - Math.pow(1 - t, 3);
-      el.textContent = fmt(target * eased);
+      el.textContent = fmt(from + (target - from) * eased);
       if (t < 1) requestAnimationFrame(tick);
       else el.textContent = fmt(target);
     };
@@ -174,10 +177,116 @@
   document.addEventListener("DOMContentLoaded", () => init());
   window.addEventListener("resize", () => document.querySelectorAll(".nav").forEach((n) => placeNav(n, null, false)));
 
+  // ---------------------------------------------------------------- loading placeholders
+  // A slow page change shows a skeleton of the next page; a slow filter
+  // change (same page) keeps the current page and shimmers its cards.
+  let loadingTimer = null;
+  const SKELETON = `<div class="page-skeleton" aria-hidden="true">
+      <div class="sk sk-eyebrow"></div><div class="sk sk-title"></div><div class="sk sk-line"></div>
+      <div class="sk-stats"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div>
+      <div class="sk sk-block"></div><div class="sk-row"><div class="sk sk-block"></div><div class="sk sk-block"></div></div></div>`;
+  function startLoading(samePage) {
+    clearTimeout(loadingTimer);
+    loadingTimer = setTimeout(() => {
+      const c = document.getElementById("content");
+      if (!c) return;
+      if (samePage) c.classList.add("is-refreshing");
+      else if (!c.querySelector(".page-skeleton")) {
+        c.classList.add("is-skeleton");
+        c.insertAdjacentHTML("afterbegin", SKELETON);
+      }
+    }, samePage ? 120 : 220);
+  }
+  function stopLoading() {
+    clearTimeout(loadingTimer);
+    const c = document.getElementById("content");
+    if (!c) return;
+    c.classList.remove("is-refreshing", "is-skeleton");
+    c.querySelectorAll(".page-skeleton").forEach((s) => s.remove());
+  }
+  window.addEventListener("pageshow", stopLoading);
+
+  // ---------------------------------------------------------------- morphing between filter states
+  // When a filter changes, the page is re-rendered by the server. Instead of
+  // replaying the entrance animations, numbers count from their old value
+  // and bars/donut slices grow or shrink from where they were.
+  const EASE = "cubic-bezier(.2, .8, .2, 1)";
+  const cardKey = (el) => {
+    const card = el.closest(".card, section");
+    const h = card && card.querySelector("h2, .stat-label");
+    return h ? h.textContent.trim() : "";
+  };
+  function captureMorph(root) {
+    const st = { counts: new Map(), bars: new Map(), vbars: new Map(), segs: new Map() };
+    root.querySelectorAll("[data-count]").forEach((el, i) => {
+      const v = parseFloat(el.textContent.replace(/[^0-9.\-]/g, "")) || 0;
+      st.counts.set(cardKey(el) + "|" + i, v);
+      st.counts.set("#" + i, v);   // fallback when a label changes with the filter
+    });
+    root.querySelectorAll(".hbar").forEach((row) => {
+      const fill = row.querySelector(".hbar-fill"), label = row.querySelector(".hbar-label");
+      if (fill && label) st.bars.set(cardKey(row) + "|" + label.textContent.trim(), fill.getBoundingClientRect().width);
+    });
+    root.querySelectorAll(".vbar").forEach((bar, i) => {
+      const fill = bar.querySelector(".vbar-fill");
+      if (fill) st.vbars.set(cardKey(bar) + "|" + i, fill.getBoundingClientRect().height);
+    });
+    root.querySelectorAll(".donut circle.seg").forEach((seg) => {
+      st.segs.set(cardKey(seg) + "|" + seg.dataset.key, {
+        len: parseFloat(getComputedStyle(seg).getPropertyValue("--len")) || 0,
+        offset: parseFloat(seg.getAttribute("stroke-dashoffset")) || 0,
+      });
+    });
+    return st;
+  }
+  function playMorph(root, st) {
+    root.classList.add("is-morph");
+    const counts = root.querySelectorAll("[data-count]");
+    counts.forEach((el, i) => {
+      const old = st.counts.get(cardKey(el) + "|" + i) ?? st.counts.get("#" + i);
+      if (old !== undefined) el.dataset.from = old;
+      countUp(el);
+    });
+    if (reduceMotion) return;
+    const opts = { duration: 620, easing: EASE };
+    root.querySelectorAll(".hbar").forEach((row, i) => {
+      const fill = row.querySelector(".hbar-fill"), label = row.querySelector(".hbar-label");
+      if (!fill || !label) return;
+      const old = st.bars.get(cardKey(row) + "|" + label.textContent.trim());
+      const now = fill.getBoundingClientRect().width;
+      if (old === undefined) row.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+                                         { ...opts, delay: i * 30, fill: "backwards" });
+      else if (Math.abs(old - now) > 0.5) fill.animate([{ width: old + "px" }, { width: now + "px" }], opts);
+    });
+    root.querySelectorAll(".vbar").forEach((bar, i) => {
+      const fill = bar.querySelector(".vbar-fill");
+      if (!fill) return;
+      const old = st.vbars.get(cardKey(bar) + "|" + i), now = fill.getBoundingClientRect().height;
+      fill.animate([{ height: (old ?? 0) + "px" }, { height: now + "px" }], { ...opts, delay: i * 12 });
+    });
+    root.querySelectorAll(".donut circle.seg").forEach((seg) => {
+      const old = st.segs.get(cardKey(seg) + "|" + seg.dataset.key) || { len: 0, offset: parseFloat(seg.getAttribute("stroke-dashoffset")) || 0 };
+      const len = parseFloat(getComputedStyle(seg).getPropertyValue("--len")) || 0;
+      seg.animate([{ strokeDasharray: `${old.len} 999`, strokeDashoffset: old.offset },
+                   { strokeDasharray: `${len} 999`, strokeDashoffset: parseFloat(seg.getAttribute("stroke-dashoffset")) || 0 }], opts);
+    });
+    // Rows of a filtered table: a quick fade so the change is noticed.
+    root.querySelectorAll("tbody.stagger > tr, .condition-strip > a").forEach((el, i) =>
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: Math.min(i, 12) * 18, fill: "backwards" }));
+  }
+  let morphState = null;
+
   // ---------------------------------------------------------------- htmx (smooth navigation)
   // Only #content (and the nav links) are swapped; the sidebar stays put.
+  const samePath = (url) => {
+    try { return new URL(url, location.href).pathname === location.pathname; } catch (err) { return false; }
+  };
   document.addEventListener("htmx:beforeRequest", (e) => {
-    if (e.detail.boosted) startProgress();
+    if (e.detail.boosted) {
+      startProgress();
+      const cfg = e.detail.requestConfig || {};
+      startLoading(cfg.verb === "get" && samePath(e.detail.pathInfo.requestPath));
+    }
     const form = e.detail.elt.tagName === "FORM" ? e.detail.elt : null;
     const btn = form && (lastSubmitter || form.querySelector("button[type=submit]:not([formnovalidate])"));
     if (btn && form.contains(btn)) btn.classList.add("is-loading");
@@ -192,19 +301,40 @@
     if (!/id="content"/.test(xhr.responseText || "")) {
       e.preventDefault();
       window.location.href = xhr.responseURL || e.detail.pathInfo.requestPath;
+      return;
     }
+    // Same page, new filters: keep the scroll position, skip the page slide, morph the values.
+    const cfg = e.detail.requestConfig || {};
+    if (cfg.verb === "get" && samePath(xhr.responseURL || e.detail.pathInfo.requestPath)) {
+      e.detail.swapOverride = "outerHTML show:none transition:false";
+      const c = document.getElementById("content");
+      morphState = c ? captureMorph(c) : null;
+      keepScroll = window.scrollY;
+    } else { morphState = null; keepScroll = null; }
+  });
+  // htmx scrolls boosted links to the top; on a filter change, stay where you were.
+  let keepScroll = null;
+  document.addEventListener("htmx:afterSwap", () => {
+    // Runs right after the new content is inserted, before it is painted.
+    if (keepScroll !== null) { window.scrollTo({ top: keepScroll, behavior: "instant" }); }
+    const c = document.getElementById("content");
+    if (morphState && c) { playMorph(c, morphState); morphState = null; }
   });
   document.addEventListener("htmx:afterSettle", (e) => {
     finishProgress();
     lastSubmitter = null;
+    stopLoading();
     if (e.detail.target && e.detail.target.id === "content") {
-      init(document.getElementById("content") || document);
+      const c = document.getElementById("content");
+      if (keepScroll !== null) { window.scrollTo({ top: keepScroll, behavior: "instant" }); keepScroll = null; }
+      init(c || document);
       window.dispatchEvent(new CustomEvent("navigated"));
     }
   });
   ["htmx:sendError", "htmx:timeout"].forEach((ev) => document.addEventListener(ev, (e) => {
     // Network trouble: fall back to a normal page load.
     finishProgress();
+    stopLoading();
     if (e.detail.requestConfig && e.detail.requestConfig.verb === "get") window.location.href = e.detail.pathInfo.requestPath;
   }));
 
@@ -335,6 +465,28 @@
       apply() {
         this.initial = [...this.selected]; this.open = false; this.search = "";
         this.$nextTick(() => this.$el.closest("form").requestSubmit());
+      },
+    }));
+
+    // Help page: highlight the section in view, with a sliding marker.
+    Alpine.data("helpToc", () => ({
+      active: "start", ink: "",
+      init() {
+        const links = [...this.$el.querySelectorAll(".help-toc a")];
+        const place = () => {
+          const a = links.find((l) => l.getAttribute("href") === "#" + this.active);
+          if (a) this.ink = `transform: translateY(${a.offsetTop}px); height: ${a.offsetHeight}px`;
+        };
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((en) => { if (en.isIntersecting) { this.active = en.target.id; place(); } });
+        }, { rootMargin: "-20% 0px -65% 0px" });
+        this.$el.querySelectorAll(".help-sec").forEach((s) => io.observe(s));
+        links.forEach((l) => l.addEventListener("click", (e) => {
+          e.preventDefault();
+          const target = document.querySelector(l.getAttribute("href"));
+          if (target) target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        }));
+        this.$nextTick(place);
       },
     }));
 

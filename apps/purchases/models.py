@@ -356,6 +356,20 @@ class AssetQuerySet(models.QuerySet):
         return self.exclude(status__in=[Asset.Status.DISPOSED, Asset.Status.TRANSFERRED])
 
 
+def shared_ips(units) -> dict[str, list[int]]:
+    """IP addresses used by more than one unit in service: {ip: [unit ids]}.
+
+    Two machines on one address is usually a typo or a stale record. It's a
+    warning rather than an error, since a cluster can share a virtual IP.
+    """
+    seen: dict[str, list[int]] = {}
+    for pk, value in units.in_service().exclude(ip_address="").values_list("pk", "ip_address"):
+        for ip in re.split(r"[,\s]+", value.strip()):
+            if ip:
+                seen.setdefault(ip, []).append(pk)
+    return {ip: ids for ip, ids in seen.items() if len(ids) > 1}
+
+
 def validate_ip_list(value: str):
     """One or more IPv4/IPv6 addresses separated by commas or spaces."""
     for part in re.split(r"[,\s]+", value.strip()):

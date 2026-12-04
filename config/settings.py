@@ -23,6 +23,8 @@ env = environ.Env(
     STATIC_MANIFEST=(bool, False),
     SECURE_HSTS_SECONDS=(int, 0),
     BACKUP_KEEP_DAYS=(int, 14),
+    SERVE_STATIC=(bool, False),
+    DEMO_MODE=(bool, False),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -40,6 +42,16 @@ SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+# Render sets RENDER_EXTERNAL_HOSTNAME (e.g. bits-csis-portal.onrender.com).
+RENDER_HOST = env("RENDER_EXTERNAL_HOSTNAME", default="")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+
+# Demo deployments: shows a banner and the demo sign-in details, and lets
+# `manage.py seed_demo` fill an empty database with sample data.
+DEMO_MODE = env("DEMO_MODE")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -62,6 +74,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Serves /static/ itself where there's no Nginx (e.g. Render); see SERVE_STATIC.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -193,8 +207,16 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 if env("STATIC_MANIFEST"):
     STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
+        "staticfiles": {"BACKEND": (
+            # WhiteNoise's version also writes compressed (.gz/.br) copies.
+            "whitenoise.storage.CompressedManifestStaticFilesStorage" if env("SERVE_STATIC")
+            else "django.contrib.staticfiles.storage.ManifestStaticFilesStorage")},
     }
+# On the college server Nginx serves /static/, so WhiteNoise steps aside
+# unless SERVE_STATIC is on. (WhiteNoise only acts on STATIC_URL anyway.)
+WHITENOISE_AUTOREFRESH = DEBUG
+if not env("SERVE_STATIC") and not DEBUG:
+    MIDDLEWARE.remove("whitenoise.middleware.WhiteNoiseMiddleware")
 
 # Bills are private: MEDIA_ROOT is never served directly. Files are sent
 # through a permission-checked view. In production that view only checks

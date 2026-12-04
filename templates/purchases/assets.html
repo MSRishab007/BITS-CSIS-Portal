@@ -41,6 +41,9 @@
     <div class="field"><label for="f-warranty">Warranty</label>
       <select id="f-warranty" name="warranty" onchange="this.form.requestSubmit()">
         {% for v, l in f.WARRANTY_CHOICES %}<option value="{{ v }}" {% if f.warranty == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-check">Check</label>
+      <select id="f-check" name="check" onchange="this.form.requestSubmit()">
+        {% for v, l in f.CHECK_CHOICES %}<option value="{{ v }}" {% if f.check == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
     <div class="actions">
       <button class="btn" type="submit">{% include "partials/icon.html" with name="search" %} Apply</button>
       {% if f.is_filtered %}<a class="btn btn-ghost" href="{% url 'assets:register' %}">Clear</a>{% endif %}
@@ -61,7 +64,8 @@
             {% if u.item.spec_summary %}<div class="small muted">{{ u.item.spec_summary }}</div>{% endif %}</td>
           <td><span class="mono">{{ u.serial_number|default:"—" }}</span>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>
           <td>{% if u.hostname %}<div>{{ u.hostname }}</div>{% endif %}
-            {% if u.ip_address %}<div class="small mono">{{ u.ip_address }}</div>{% endif %}
+            {% if u.ip_address %}<div class="small mono">{{ u.ip_address }}</div>
+              {% for ip in u.ip_list %}{% if ip in shared %}<span class="badge badge-warn" title="Another unit in service has {{ ip }}">IP used twice</span>{% endif %}{% endfor %}{% endif %}
             {% if u.operating_system %}<div class="small muted">{{ u.operating_system }}</div>{% endif %}
             {% if not u.hostname and not u.ip_address and not u.operating_system %}<span class="muted">—</span>{% endif %}</td>
           <td>{{ u.administered_by|default:"—" }}{% if user.can_view_all_records %}<div class="small muted">Bought by {{ u.item.purchase.owner.full_name }}</div>{% endif %}</td>

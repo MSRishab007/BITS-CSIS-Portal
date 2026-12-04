@@ -16,6 +16,26 @@
 
 {% include "analytics/_kpis.html" with spend_label="Spend this year" spend_note="sum of bill amounts" %}
 
+{% if attention.total_units %}
+<section class="card attention">
+  <div class="card-head"><div><h2>Needs attention</h2><p>Across {{ attention.total_units }} unit{{ attention.total_units|pluralize }} in service{% if not user.can_view_all_records %} that you bought{% endif %}.</p></div>
+    <a href="{% url 'assets:register' %}" class="btn btn-ghost btn-sm">Asset register {% include "partials/icon.html" with name="arrow-right" %}</a></div>
+  {% if attention.rows %}
+  <div class="attention-list stagger">
+    {% for r in attention.rows %}
+    <a href="{{ r.url }}" class="attention-item tone-{{ r.tone }}" style="--i: {{ forloop.counter0 }}">
+      <span class="attention-n" data-count="{{ r.n }}">{{ r.n }}</span>
+      <span class="attention-label">{{ r.label }}<small>{{ r.unit }}</small></span>
+      {% include "partials/icon.html" with name="arrow-right" %}
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="all-clear">{% include "partials/icon.html" with name="check" %}<div><strong>All clear.</strong> Everything is working, verified this year, and no warranties end in the next 90 days.</div></div>
+  {% endif %}
+</section>
+{% endif %}
+
 <div class="viz-grid" style="margin-top:0">
   <section class="card viz-card">
     <div class="card-head"><div><h2>Spend by month</h2><p>{{ fy_label }}, bill amounts.</p></div>

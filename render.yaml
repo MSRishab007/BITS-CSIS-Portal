@@ -1,0 +1,47 @@
+# Render Blueprint for a DEMO of the portal (not the college deployment).
+#
+# In Render: New → Blueprint → pick this repository → Apply.
+#
+# Free plan (as configured below): the service sleeps after 15 minutes
+# without visitors and takes about a minute to wake. Its disk is temporary,
+# so the database is recreated (with fresh sample data) on every restart or
+# deploy. Fine for showing the portal; don't enter real data.
+#
+# To keep data between restarts, change `plan: free` to `plan: starter`
+# and uncomment the `disk:` block and the two /var/data paths below.
+services:
+  - type: web
+    name: bits-csis-portal
+    runtime: python
+    plan: free
+    region: singapore            # closest Render region to India
+    buildCommand: bash deploy/render/build.sh
+    startCommand: bash deploy/render/start.sh
+    healthCheckPath: /healthz/
+    # disk:
+    #   name: portal-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "false"
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_PASSWORD
+        value: Demo-pass-2026
+      - key: ALLOWED_EMAIL_DOMAINS
+        value: pilani.bits-pilani.ac.in
+      - key: SECURE_COOKIES
+        value: "true"
+      - key: BEHIND_PROXY
+        value: "true"
+      - key: STATIC_MANIFEST
+        value: "true"
+      - key: SERVE_STATIC
+        value: "true"
+      # - key: DATABASE_PATH
+      #   value: /var/data/db.sqlite3
+      # - key: MEDIA_ROOT
+      #   value: /var/data/media

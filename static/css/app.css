@@ -964,7 +964,8 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw) { stroke-dasharray: 24
    but it must still flip again on the next hover. */
 .auth-logo.settled:not(.spin) { animation: none; }
 @keyframes logo-flip { from { rotate: y 0deg; } to { rotate: y 360deg; } }
-
+/* For Flat Spin */
+/* @keyframes logo-flip { from { rotate: 0deg; } to { rotate: 360deg; } } */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .tilt { transform: none !important; }

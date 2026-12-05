@@ -990,6 +990,46 @@
       close() { this.open = false; this.openId = null; },
     }));
 
+    // "Hold to delete": the button fills while held; a full second submits.
+    // A quick click only shows how it works. Works with Enter / Space held too.
+    Alpine.data("holdToConfirm", () => ({
+      progress: 0, holding: false, done: false, hint: false, raf: 0, t0: 0, ms: 1000,
+      start(e) {
+        if (this.done || this.holding || (e.button !== undefined && e.button > 0)) return;
+        if (e.repeat) return;
+        this.holding = true; this.hint = false;
+        this.t0 = performance.now() - this.progress * this.ms;
+        if (reduceMotion) this.ms = 1000;
+        const step = (t) => {
+          if (!this.holding) return;
+          this.progress = Math.min(1, (t - this.t0) / this.ms);
+          if (this.progress >= 1) return this.confirm();
+          this.raf = requestAnimationFrame(step);
+        };
+        this.raf = requestAnimationFrame(step);
+        navigator.vibrate?.(10);
+      },
+      stop() {
+        if (!this.holding || this.done) return;
+        this.holding = false; cancelAnimationFrame(this.raf);
+        // ease back to empty
+        const from = this.progress, t0 = performance.now();
+        const back = (t) => {
+          if (this.holding) return;
+          const k = Math.min(1, (t - t0) / 260);
+          this.progress = from * (1 - k * (2 - k));
+          if (k < 1) requestAnimationFrame(back);
+        };
+        requestAnimationFrame(back);
+      },
+      tapped() { if (!this.done && this.progress < 1) { this.hint = true; this.$refs.btn.classList.remove("nudge"); void this.$refs.btn.offsetWidth; this.$refs.btn.classList.add("nudge"); } },
+      confirm() {
+        this.holding = false; this.done = true; this.progress = 1;
+        navigator.vibrate?.([20, 40, 30]);
+        setTimeout(() => this.$root.submit(), 180);
+      },
+    }));
+
     // Filter bar: every control applies itself; on the purchase list the search is live.
     Alpine.data("filterBar", () => ({
       period: "", q: "", showFilters: false,

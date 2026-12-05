@@ -218,3 +218,14 @@ class PremiumLayerTests(TestCase):
         css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
         self.assertIn("html { -webkit-text-size-adjust: 100%; overscroll-behavior: none;", css)
         self.assertIn("--spring:", css)
+
+
+class EntranceAnimationTests(TestCase):
+    def test_page_head_animations_do_not_keep_a_transform(self):
+        # 'both' would leave a transform on .actions and make fixed menus inside it open off-screen.
+        from pathlib import Path
+        from django.conf import settings
+        css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+        import re
+        for rule in re.findall(r"\.page-head[^{]*\{[^}]*animation:[^}]*\}", css):
+            self.assertNotIn(" both", rule, rule)

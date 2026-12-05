@@ -64,7 +64,7 @@
         <span><span class="muted small">Amount</span> <strong class="num">{{ it.amount|rupees }}</strong></span>
         {% if it.warranty_end_date %}<span class="badge {{ it.warranty_state|warranty_class }}" title="Warranty">{{ it.warranty_type|default:"Warranty" }} {% if it.warranty_state == "expired" %}ended{% else %}until{% endif %} {{ it.warranty_end_date|date:"d M Y" }}</span>
         {% else %}<span class="badge">No warranty date</span>{% endif %}
-        <a class="btn btn-sm" hx-boost="false" href="{% url 'assets:labels' %}?item={{ it.pk }}" title="Print QR labels for these units">{% include "partials/icon.html" with name="file" %} Labels</a>
+        <a class="btn btn-sm" hx-boost="false" href="{% url 'assets:labels' %}?item={{ it.pk }}" title="Print QR labels for these units">{% include "partials/icon.html" with name="printer" %} Labels</a>
         <a class="btn btn-sm" href="{% url 'purchases:units' purchase.pk it.pk %}">{% if can_edit %}{% include "partials/icon.html" with name="edit" %} Edit units{% else %}Units{% endif %}</a>
       </div>
     </div>

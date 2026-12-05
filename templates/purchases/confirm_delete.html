@@ -1,14 +1,33 @@
 {% extends "base.html" %}
+{% load portal_tags %}
 {% block title %}Delete {{ purchase.reference }}{% endblock %}
 {% block content %}
-<section class="card" style="max-width:560px">
+{% url 'purchases:detail' purchase.pk as back_to %}{% include "partials/back.html" with to=back_to to_label=purchase.reference skip=1 %}
+<section class="card danger-card">
+  <div class="danger-icon" aria-hidden="true">{% include "partials/icon.html" with name="trash" %}</div>
   <h1>Delete {% if purchase.is_existing %}{{ purchase.reference }}{% else %}invoice {{ purchase.invoice_number }}{% endif %}?</h1>
-  <p class="muted">This removes the {% if purchase.is_existing %}record{% else %}invoice from {{ purchase.vendor }}{% endif %}, its {{ purchase.items.count }} item{{ purchase.items.count|pluralize }} and their units.
-    A copy is kept in the change history for audit.</p>
-  <form method="post" class="actions" style="margin-top:18px">
+  <p class="muted">This removes the {% if purchase.is_existing %}record{% else %}invoice{% if purchase.vendor %} from {{ purchase.vendor }}{% endif %}{% endif %} with everything on it.
+    A copy is kept in the change history for audit, so an administrator can still see what it was.</p>
+
+  <dl class="danger-summary">
+    {% if not purchase.is_existing %}<div><dt>Vendor</dt><dd>{{ purchase.vendor|default:"—" }}</dd></div>{% endif %}
+    <div><dt>Date</dt><dd>{{ purchase.purchase_date|date:"d M Y"|default:"—" }}</dd></div>
+    <div><dt>Bill amount</dt><dd>{{ purchase.bill_amount|rupees|default:"—" }}</dd></div>
+    <div><dt>Items</dt><dd>{{ purchase.items.count }}</dd></div>
+    <div><dt>Units</dt><dd>{{ units }}</dd></div>
+  </dl>
+
+  <form method="post" class="danger-actions" x-data="holdToConfirm">
     {% csrf_token %}
-    <button type="submit" class="btn btn-danger-solid">{% include "partials/icon.html" with name="trash" %} Yes, delete</button>
     <a class="btn btn-ghost" href="{% url 'purchases:detail' purchase.pk %}">Cancel</a>
+    <button type="submit" class="btn btn-danger-solid hold-btn" x-ref="btn" :style="`--p:${progress}`" :class="{ holding, done }"
+            @pointerdown="start($event)" @pointerup="stop()" @pointerleave="stop()" @pointercancel="stop()"
+            @keydown.enter.prevent="start($event)" @keydown.space.prevent="start($event)" @keyup.enter="stop()" @keyup.space="stop()"
+            @click.prevent="tapped()" aria-describedby="hold-hint">
+      <span class="hold-fill" aria-hidden="true"></span>
+      {% include "partials/icon.html" with name="trash" %} <span x-text="done ? 'Deleting…' : 'Hold to delete'">Hold to delete</span>
+    </button>
+    <p id="hold-hint" class="hold-hint" :class="{ show: hint }">Keep holding the button for a second; it's there so nothing is deleted by a slip.</p>
   </form>
 </section>
 {% endblock %}

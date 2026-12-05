@@ -298,7 +298,8 @@ def purchase_delete(request, pk):
         purchase.delete()  # the change history keeps a copy
         messages.success(request, f"{number} deleted.")
         return redirect("purchases:list")
-    return render(request, "purchases/confirm_delete.html", {"purchase": purchase})
+    return render(request, "purchases/confirm_delete.html", {
+        "purchase": purchase, "units": Asset.objects.filter(item__purchase=purchase).count()})
 
 
 BILL_CONTENT_TYPES = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",

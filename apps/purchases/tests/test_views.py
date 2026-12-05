@@ -291,6 +291,10 @@ class AccessTests(ViewTestBase):
     def test_delete(self):
         p = self.make_purchase(self.f1, "D-1")
         self.client.force_login(self.f1)
+        page = self.client.get(reverse("purchases:delete", args=[p.pk]))
+        self.assertContains(page, "Hold to delete")
+        self.assertContains(page, 'x-data="holdToConfirm"')
+        self.assertContains(page, "<dt>Units</dt>")
         self.client.post(reverse("purchases:delete", args=[p.pk]))
         self.assertFalse(Purchase.objects.filter(pk=p.pk).exists())
         self.assertTrue(Purchase.history.filter(id=p.pk, history_type="-").exists())

@@ -134,7 +134,8 @@ h3 { font-size: .92rem; font-weight: 600; }
 .app { --sb: var(--sidebar); display: grid; grid-template-columns: var(--sb) 1fr; min-height: 100vh;
   transition: grid-template-columns .34s var(--ease); position: relative; }
 .sidebar {
-  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px;
+  position: sticky; top: 0; z-index: 20; /* above the page, so its edge toggle stays clickable */
+  height: 100vh; display: flex; flex-direction: column; gap: 2px;
   padding: 0 12px 14px; background: var(--surface); border-right: 1px solid var(--line); overflow: hidden auto;
 }
 .sidebar > .tri-stripe { margin: 0 -12px 18px; border-radius: 0; height: 4px; }
@@ -800,7 +801,7 @@ a.hbar-label:hover { color: var(--accent-text); }
 @keyframes icon-pop { 0% { transform: scale(1); } 40% { transform: scale(1.25) rotate(-6deg); } 100% { transform: none; } }
 /* Avatar ring turns once on hover */
 .avatar { transition: transform .6s var(--snap); }
-.user-chip:hover .avatar, .avatar:hover { transform: rotate(360deg); }
+.user-chip .avatar:hover { transform: rotate(360deg); }
 /* Cards further down the page rise in as they scroll into view */
 .reveal-on-scroll { opacity: 0; transform: translateY(14px); }
 .reveal-on-scroll.revealed { opacity: 1; transform: none; transition: opacity .5s var(--ease), transform .55s var(--ease); }
@@ -813,6 +814,89 @@ a.hbar-label:hover { color: var(--accent-text); }
 /* Menus and multi-selects: chevrons turn when open */
 .ms-trigger svg:last-child { transition: transform .25s var(--ease); }
 .ms-trigger.open svg:last-child { transform: rotate(180deg); }
+
+/* ======================================================================
+   Button hovers
+   Buttons lift a pixel with a deeper shadow, press down on click with a
+   ripple from the pointer, and spring back. Each icon has its own small
+   gesture that hints at what the button does.
+   ====================================================================== */
+.btn { position: relative; overflow: hidden; isolation: isolate;
+  transition: transform .18s var(--snap), background .15s, border-color .15s, box-shadow .2s var(--ease), color .15s; }
+.btn:not(.btn-ghost):not(:disabled):hover { transform: translateY(-1px);
+  box-shadow: 0 1px 2px rgba(10, 10, 10, .06), 0 6px 16px -6px rgba(10, 10, 10, .18); }
+.btn:not(:disabled):active { transform: translateY(0) scale(.97); transition-duration: .06s; }
+.btn:not(.btn-primary):not(.btn-ghost):hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); }
+.btn-primary:not(:disabled):hover { box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 20px -8px rgba(11, 124, 173, .6); }
+/* Ghost buttons: the background grows in from the centre */
+.btn-ghost::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface-2);
+  opacity: 0; transform: scale(.85); transition: opacity .18s var(--ease), transform .25s var(--ease); }
+.btn-ghost:hover { background: transparent; }
+.btn-ghost:hover::before { opacity: 1; transform: none; }
+/* Ripple from the click point (span added by app.js) */
+.ripple { position: absolute; z-index: -1; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; pointer-events: none;
+  background: currentColor; opacity: .22; animation: ripple .6s var(--ease) forwards; }
+.btn-primary .ripple { background: #fff; opacity: .35; }
+@keyframes ripple { to { transform: scale(var(--ripple-scale, 40)); opacity: 0; } }
+
+/* Icon gestures, on any hovered button, link, menu item or nav link */
+:is(.btn, a, button, .menu-item) svg[class^="i-"] { transition: transform .3s var(--snap); }
+:is(.btn, a, button, .menu-item):hover .i-arrow-right { transform: translateX(3px); }
+:is(.btn, a, button, .menu-item):hover .i-plus { transform: rotate(90deg); }
+:is(.btn, a, button, .menu-item):hover .i-x { transform: rotate(90deg); }
+:is(.btn, a, button, .menu-item):hover .i-external { transform: translate(2px, -2px); }
+:is(.btn, a, button, .menu-item):hover .i-edit { transform: rotate(-14deg) translateY(-1px); }
+:is(.btn, a, button, .menu-item):hover .i-search { transform: rotate(-12deg) scale(1.1); }
+:is(.btn, a, button, .menu-item):hover .i-settings { transform: rotate(75deg); transition-duration: .6s; }
+:is(.btn, a, button, .menu-item):hover .i-key { transform: rotate(-24deg); }
+:is(.btn, a, button, .menu-item):hover .i-undo { transform: rotate(-45deg); }
+:is(.btn, a, button, .menu-item):hover .i-file,
+:is(.btn, a, button, .menu-item):hover .i-receipt,
+:is(.btn, a, button, .menu-item):hover .i-home { transform: translateY(-2px); }
+:is(.btn, a, button, .menu-item):hover .i-list { transform: translateX(2px); }
+:is(.btn, a, button, .menu-item):hover :is(.i-users, .i-server, .i-shield, .i-check, .i-chart) { transform: scale(1.12); }
+:is(.btn, a, button, .menu-item):hover .i-box { transform: rotate(-10deg) scale(1.06); }
+:is(.btn, a, button, .menu-item):hover .i-download { animation: icon-drop .6s var(--ease); }
+:is(.btn, a, button, .menu-item):hover .i-fill-down { animation: icon-drop .6s var(--ease); }
+:is(.btn, a, button, .menu-item):hover .i-trash { animation: icon-shake .45s var(--ease); }
+:is(.btn, a, button, .menu-item):hover .i-eye { animation: icon-blink .5s var(--ease); }
+:is(.btn, a, button, .menu-item):hover .i-clock { transform: rotate(30deg); }
+@keyframes icon-drop { 0% { transform: none; } 35% { transform: translateY(3px); } 55% { transform: translateY(-1px); } 100% { transform: none; } }
+@keyframes icon-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-12deg); } 45% { transform: rotate(10deg); } 70% { transform: rotate(-6deg); } }
+@keyframes icon-blink { 0%, 100% { transform: none; } 45% { transform: scaleY(.15); } }
+/* Danger actions warm to red */
+.menu-item.danger:hover { background: var(--error-soft, color-mix(in srgb, var(--error) 10%, transparent)); }
+
+/* Text links in prose and the sidebar foot: the underline draws in */
+:is(.foot-links, .help-sec, .meta, .stat-note, .card-head p) a:not(.btn) { text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) left bottom / 0 1px no-repeat; transition: background-size .25s var(--ease); }
+:is(.foot-links, .help-sec, .meta, .stat-note, .card-head p) a:not(.btn):hover { background-size: 100% 1px; }
+.foot-links button.link { background: linear-gradient(currentColor, currentColor) left bottom / 0 1px no-repeat; transition: background-size .25s var(--ease); }
+.foot-links button.link:hover { background-size: 100% 1px; text-decoration: none; }
+
+/* ======================================================================
+   More motion
+   ====================================================================== */
+/* Page titles rise in behind a soft mask */
+.page-head h1 { animation: title-in .5s var(--ease) .05s both; }
+.page-head > div > p { animation: fade-up .45s var(--ease) .14s both; }
+@keyframes title-in { from { opacity: 0; transform: translateY(10px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 -20% 0); } }
+/* A field with an error gives one small shake; the error text slides in */
+.field.has-error :is(input, select, textarea) { animation: shake .36s var(--ease) 1; }
+.field .error { animation: fade-up .3s var(--ease) both; }
+.form-errors { animation: pop-in .35s var(--snap) both; }
+/* Save bars slide up into place */
+.save-bar { animation: save-in .5s var(--ease) .15s both; }
+@keyframes save-in { from { opacity: 0; transform: translateY(16px); } }
+/* Badges pop in */
+.table .badge, .item-block .badge { animation: badge-in .35s var(--snap) both; animation-delay: calc(var(--i, 0) * 35ms + 120ms); }
+@keyframes badge-in { from { opacity: 0; transform: scale(.7); } }
+/* Clickable table rows press slightly */
+.table tbody tr:has(a.row-link):active td { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); transition: none; }
+/* The BITS logo turns a little and settles when hovered */
+.brand:hover .brand-logo { animation: logo-nudge .6s var(--snap); }
+@keyframes logo-nudge { 30% { transform: rotate(-8deg) scale(1.06); } 60% { transform: rotate(4deg) scale(1.04); } }
+.app.collapsed .brand:hover .brand-logo { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
@@ -995,17 +1079,22 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
   .app.collapsed .nav-section::after { opacity: 1; transform: none; transition-delay: .1s; }
 }
 
-/* Round handle on the sidebar's edge, beside the logo */
-.rail-toggle { position: fixed; z-index: 60; top: 44px; left: calc(var(--sb) - 12px); width: 24px; height: 24px; padding: 0;
-  display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface);
-  color: var(--muted); box-shadow: var(--shadow); cursor: pointer; opacity: .55;
-  transition: left .34s var(--ease), opacity .2s, color .15s, border-color .15s, transform .2s var(--snap); }
-.rail-toggle svg { width: 14px; height: 14px; transition: transform .34s var(--ease); }
-.app.collapsed .rail-toggle svg { transform: rotate(180deg); }
-.sidebar:hover ~ .rail-toggle, .rail-toggle:hover, .rail-toggle:focus-visible { opacity: 1; }
-.rail-toggle:hover { color: var(--accent-text); border-color: var(--accent); transform: scale(1.12); }
-.rail-toggle:focus-visible { outline: none; box-shadow: var(--ring); }
-@media (max-width: 900px) { .rail-toggle { display: none; } }
+/* Collapse toggle: at the end of the user row when open. It's anchored to the
+   row's right edge, so as the sidebar narrows it glides left and lands on the
+   rail's centre line, exactly where the avatar was, while the avatar fades. */
+.user-chip { position: relative; }
+.user-chip .collapse-btn { position: absolute; right: 4px; top: calc(50% - 15px); }
+/* The icon's panel divider slides with the sidebar */
+.collapse-btn svg path { transition: transform .34s var(--ease); }
+.collapse-btn:hover svg path { transform: translateX(2px); }
+.avatar { transition: opacity .2s var(--ease) .12s, transform .6s var(--snap); }
+.user-meta { padding-right: 34px; }
+@media (min-width: 901px) {
+  .app.collapsed .user-chip .avatar { opacity: 0; transform: scale(.6); transition-delay: 0s; pointer-events: none; }
+  .app.collapsed .collapse-btn svg path { transform: translateX(-3px); }
+  .app.collapsed .collapse-btn:hover svg path { transform: translateX(1px); }
+}
+@media (max-width: 900px) { .user-meta { padding-right: 0; } }
 
 /* Labels in the collapsed rail appear as tooltips (see app.js) */
 .rail-tip { position: fixed; z-index: 120; pointer-events: none; padding: 6px 10px; border-radius: 8px; font-size: .8rem; font-weight: 550;
@@ -1015,3 +1104,4 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 .rail-tip::before { content: ""; position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; background: inherit;
   transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
 .rail-tip.show { opacity: 1; transform: translate(0, -50%) scale(1); }
+.btn.is-loading::after { background: none; }  /* the spinner, not the hover sheen */

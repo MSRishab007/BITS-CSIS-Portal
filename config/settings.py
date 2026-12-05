@@ -207,6 +207,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Production: file names get a content hash (app.3f2a1c.css) so browsers can
 # cache them for a year and still pick up every change. Needs collectstatic.
+STATIC_MANIFEST_ON = env("STATIC_MANIFEST")  # hashed file names; see the {% asset %} template tag
 if env("STATIC_MANIFEST"):
     STORAGES = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

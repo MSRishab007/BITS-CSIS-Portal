@@ -55,6 +55,17 @@ class SearchAndShellTests(TestCase):
         self.assertContains(r, 'id="cmdk-pages"')
         self.assertNotContains(r, "/manage/people/")  # faculty don't get management pages
 
+    def test_assets_are_versioned_and_toggle_is_in_sidebar(self):
+        """A stale cached stylesheet must not be paired with new pages (it broke the layout once)."""
+        import re
+        self.client.force_login(self.hod)
+        html = self.client.get(reverse("core:home")).content.decode()
+        for path in ("css/app.css", "js/app.js", "js/purchase-form.js"):
+            self.assertRegex(html, rf'/static/{re.escape(path)}\?v=[0-9a-f]{{8}}"')
+        sidebar = html[html.index('<aside class="sidebar"'):html.index("</aside>")]
+        self.assertIn("collapse-btn", sidebar)
+        self.assertRegex(html, r'<svg class="i-[a-z-]+" width="18" height="18"')   # icons have a size even without CSS
+
     def test_smooth_navigation_shell(self):
         self.client.force_login(self.hod)
         r = self.client.get(reverse("core:home"))

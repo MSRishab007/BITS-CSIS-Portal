@@ -411,6 +411,22 @@
     a.click();
   };
 
+  // ---------------------------------------------------------------- button ripple
+  // A soft circle spreads from where a button is pressed.
+  document.addEventListener("pointerdown", (e) => {
+    if (reduceMotion || e.button !== 0) return;
+    const btn = e.target.closest(".btn");
+    if (!btn || btn.disabled) return;
+    const r = btn.getBoundingClientRect();
+    const dot = document.createElement("span");
+    dot.className = "ripple";
+    dot.style.left = `${e.clientX - r.left}px`;
+    dot.style.top = `${e.clientY - r.top}px`;
+    dot.style.setProperty("--ripple-scale", String(Math.ceil(Math.hypot(r.width, r.height) / 4)));
+    btn.appendChild(dot);
+    dot.addEventListener("animationend", () => dot.remove());
+  });
+
   // ---------------------------------------------------------------- rail tooltips
   // When the sidebar is collapsed, hovering (or focusing) an icon shows its
   // label beside it. Positioned against the window, so the rail can't clip it.
@@ -433,7 +449,7 @@
     clearTimeout(tipTimer);
     tipTimer = setTimeout(() => tipEl.classList.add("show"), 60);
   }
-  const RAIL_ITEMS = ".sidebar .nav-link, .sidebar .btn-new, .sidebar .cmdk-trigger, .sidebar .avatar";
+  const RAIL_ITEMS = ".sidebar .nav-link, .sidebar .btn-new, .sidebar .cmdk-trigger, .sidebar .collapse-btn";
   document.addEventListener("pointerover", (e) => {
     const t = e.target.closest(RAIL_ITEMS);
     if (t) showTip(t); else if (!e.target.closest(".sidebar")) hideTip();

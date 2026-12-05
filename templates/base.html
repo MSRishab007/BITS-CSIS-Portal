@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static portal_tags %}<!DOCTYPE html>
 <html lang="en"{% if STATIC_PREVIEW %} data-preview="static"{% endif %}>
 <head>
   <meta charset="utf-8">
@@ -7,12 +7,12 @@
   <title>{% block title %}{{ PORTAL_NAME }}{% endblock %} · {{ DEPARTMENT_SHORT }} · BITS Pilani</title>
   <link rel="icon" href="{% static 'img/bits-logo-160.png' %}" type="image/png">
   <link rel="preload" href="{% static 'vendor/geist/geist-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   {# htmx: swap only the page content on navigation (sidebar stays, animated transitions) #}
   <meta name="htmx-config" content='{"globalViewTransitions": true, "scrollIntoViewOnBoost": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true, "scrollBehavior": "instant", "includeIndicatorStyles": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "...", "swap": true}]}'>
   <script src="{% static 'vendor/htmx/htmx-2.0.11.min.js' %}"></script>
-  <script src="{% static 'js/app.js' %}"></script>
-  <script src="{% static 'js/purchase-form.js' %}"></script>
+  <script src="{% asset 'js/app.js' %}"></script>
+  <script src="{% asset 'js/purchase-form.js' %}"></script>
   {% block head %}{% endblock %}
   <script defer src="{% static 'vendor/alpinejs/alpine-3.17.5.min.js' %}"></script>
 </head>
@@ -66,6 +66,8 @@
       <div class="user-chip">
         <span class="avatar" aria-label="{{ user.full_name }}">{{ user.full_name|slice:":1"|upper }}</span>
         <span class="user-meta"><span class="name">{{ user.full_name }}</span><span class="role">{{ user.get_role_display }} · {{ user.username }}</span></span>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon collapse-btn" @click="collapsed = !collapsed"
+                :aria-label="collapsed ? 'Expand menu' : 'Collapse menu'" :aria-expanded="!collapsed">{% include "partials/icon.html" with name="sidebar" %}</button>
       </div>
       <div class="foot-links">
         <a href="{% url 'core:help' %}">Help</a>
@@ -74,8 +76,6 @@
       </div>
     </div>
   </aside>
-  <button type="button" class="rail-toggle" @click="collapsed = !collapsed" :aria-label="collapsed ? 'Expand menu' : 'Collapse menu'"
-          :aria-expanded="!collapsed" :title="(collapsed ? 'Expand' : 'Collapse') + ' menu ( [ )'">{% include "partials/icon.html" with name="chevron-left" %}</button>
   <div class="scrim" x-show="nav" x-cloak @click="nav = false" x-transition.opacity></div>
 
   <div class="main">

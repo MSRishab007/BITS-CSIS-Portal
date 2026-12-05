@@ -103,3 +103,36 @@ def condition_class(value):
 @register.filter
 def warranty_class(state):
     return {"active": "badge-ok", "expiring": "badge-warn", "expired": "badge-error"}.get(state, "")
+
+
+_ASSET_VERSIONS: dict[str, tuple[float, str]] = {}
+
+
+@register.simple_tag
+def asset(path):
+    """URL of a static file with a version tag, e.g. /static/css/app.css?v=3f9a1c2b.
+
+    The tag changes whenever the file's content changes, so browsers never pair
+    new pages with an old cached stylesheet or script. (With STATIC_MANIFEST
+    the file name already carries a hash, so no tag is added.)
+    """
+    import hashlib
+    import os
+
+    from django.conf import settings
+    from django.contrib.staticfiles import finders
+    from django.templatetags.static import static
+
+    url = static(path)
+    if getattr(settings, "STATIC_MANIFEST_ON", False):
+        return url
+    found = finders.find(path)
+    if not found:
+        return url
+    mtime = os.path.getmtime(found)
+    cached = _ASSET_VERSIONS.get(found)
+    if not cached or cached[0] != mtime:
+        with open(found, "rb") as f:
+            cached = (mtime, hashlib.sha1(f.read()).hexdigest()[:8])
+        _ASSET_VERSIONS[found] = cached
+    return f"{url}?v={cached[1]}"

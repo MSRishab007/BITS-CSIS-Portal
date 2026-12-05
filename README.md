@@ -5,6 +5,10 @@
 A web-based system for recording, auditing and analysing the equipment purchased
 by a university department, from the invoice down to each physical unit.
 
+**Live demonstration:** <https://bits-csis-portal.onrender.com/>, with fictional sample
+data; sign in with one of the demo accounts shown on the sign-in page (see [§13.2](#132-render)).
+It sleeps when idle, so the first visit may take about a minute.
+
 **Preview:** a read-only copy with sample data is published at
 <https://msrishab007.github.io/BITS-CSIS-Portal/> (see [§13.3](#133-github-pages-static-preview)).
 
@@ -428,7 +432,7 @@ be copied while the site is running.
 
 ### 13.2 Render
 
-`render.yaml` defines a demonstration service that migrates the database and
+Live at <https://bits-csis-portal.onrender.com/>. `render.yaml` defines a demonstration service that migrates the database and
 loads the sample data on start. On Render's free plan the service sleeps when
 idle and its storage is temporary, so the sample data is restored on every
 restart. A paid plan with a persistent disk keeps entered data (see

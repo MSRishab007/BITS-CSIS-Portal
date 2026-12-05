@@ -221,7 +221,8 @@ configuration and restarts gracefully, then confirms the site answers.
 1. Push the repository to GitHub (already done).
 2. In Render: **New → Blueprint**, connect GitHub, pick `BITS-CSIS-Portal`, then **Apply**.
 3. Wait for the first deploy (about 3–5 minutes). The site is at
-   `https://bits-csis-portal.onrender.com` (or the name Render shows).
+   `https://bits-csis-portal.onrender.com` (or the name Render shows). The department's
+   demo is live there now.
 4. The sign-in page shows one-click buttons for the demo accounts
    (`ira.sundaram` HoD, `kabir.malhotra` faculty, `admin`; all names fictional; password `Demo-pass-2026`, set by
    `DEMO_PASSWORD`).

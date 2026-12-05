@@ -17,7 +17,7 @@ class LoginView(auth_views.LoginView):
         context = super().get_context_data(**kwargs)
         if settings.DEMO_MODE:  # one-click sign-in buttons for the demo accounts
             context["demo_password"] = os.environ.get("DEMO_PASSWORD", "Demo-pass-2026")
-            context["demo_accounts"] = [("head.csis", "HoD"), ("anita.sharma", "Faculty"), ("admin", "Admin")]
+            context["demo_accounts"] = [("ira.sundaram", "HoD"), ("kabir.malhotra", "Faculty"), ("admin", "Admin")]
         return context
 
 

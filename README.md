@@ -320,8 +320,9 @@ The portal is then available at <http://localhost:8000/>.
 ### Sample data
 
 To explore the portal with realistic data, use a separate database so that
-existing records are not affected. The demo accounts (`head.csis`,
-`anita.sharma`, `admin`) share the password `Demo-pass-2026`.
+existing records are not affected. The demo accounts (`ira.sundaram` as HoD,
+`kabir.malhotra` as faculty, `admin`) share the password `Demo-pass-2026`.
+All names in the sample data are fictional.
 
 ```powershell
 # Windows (PowerShell)

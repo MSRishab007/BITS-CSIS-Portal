@@ -161,7 +161,28 @@
     }));
   }
 
+  // Cards that start below the fold rise in when scrolled to (not on filter morphs).
+  const revealIO = "IntersectionObserver" in window && !reduceMotion
+    ? new IntersectionObserver((entries) => entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add("revealed"); revealIO.unobserve(en.target); }
+      }), { rootMargin: "0px 0px -40px 0px" })
+    : null;
+  function bindReveal(root) {
+    if (!revealIO || root.classList?.contains("is-morph")) return;
+    const fold = window.innerHeight;
+    root.querySelectorAll(".content > .card, .content > section.card, .viz-grid > .card, .help-sec").forEach((card) => {
+      if (card.getBoundingClientRect().top > fold) { card.classList.add("reveal-on-scroll"); revealIO.observe(card); }
+    });
+  }
+  function popActiveIcon() {
+    if (reduceMotion) return;
+    const link = document.querySelector("#nav-links .nav-link.active");
+    if (!link) return;
+    link.classList.remove("just-active"); void link.offsetWidth; link.classList.add("just-active");
+  }
+
   function init(root = document) {
+    bindReveal(root === document ? (document.getElementById("content") || document.body) : root);
     root.querySelectorAll(".tilt").forEach(bindTilt);
     root.querySelectorAll(".segmented").forEach(bindSegmented);
     document.querySelectorAll(".nav").forEach(bindNav);
@@ -271,7 +292,13 @@
     const counts = root.querySelectorAll("[data-count]");
     counts.forEach((el, i) => {
       const old = st.counts.get(cardKey(el) + "|" + i) ?? st.counts.get("#" + i);
-      if (old !== undefined) el.dataset.from = old;
+      if (old !== undefined) {
+        el.dataset.from = old;
+        if (Math.abs(old - parseFloat(el.dataset.count)) > 0.001 && !reduceMotion) {
+          el.classList.add("value-changed");
+          setTimeout(() => el.classList.remove("value-changed"), 1200);
+        }
+      }
       countUp(el);
     });
     if (reduceMotion) return;
@@ -355,6 +382,7 @@
       const c = document.getElementById("content");
       if (keepScroll !== null) { window.scrollTo({ top: keepScroll, behavior: "instant" }); keepScroll = null; }
       init(c || document);
+      if (!c?.classList.contains("is-morph")) popActiveIcon();
       window.dispatchEvent(new CustomEvent("navigated"));
     }
   });
@@ -383,6 +411,40 @@
     a.click();
   };
 
+  // ---------------------------------------------------------------- rail tooltips
+  // When the sidebar is collapsed, hovering (or focusing) an icon shows its
+  // label beside it. Positioned against the window, so the rail can't clip it.
+  let tipEl = null, tipTimer = null;
+  function hideTip() {
+    clearTimeout(tipTimer);
+    if (tipEl) tipEl.classList.remove("show");
+  }
+  function showTip(target) {
+    const app = document.querySelector(".app");
+    if (!app || !app.classList.contains("collapsed") || window.innerWidth <= 900) return;
+    const label = target.querySelector(".nav-label, .btn-label")?.textContent.trim()
+      || target.getAttribute("aria-label") || "";
+    if (!label) return;
+    if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "rail-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+    const r = target.getBoundingClientRect();
+    tipEl.textContent = label;
+    tipEl.style.left = `${r.right + 12}px`;
+    tipEl.style.top = `${r.top + r.height / 2}px`;
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => tipEl.classList.add("show"), 60);
+  }
+  const RAIL_ITEMS = ".sidebar .nav-link, .sidebar .btn-new, .sidebar .cmdk-trigger, .sidebar .avatar";
+  document.addEventListener("pointerover", (e) => {
+    const t = e.target.closest(RAIL_ITEMS);
+    if (t) showTip(t); else if (!e.target.closest(".sidebar")) hideTip();
+  });
+  document.addEventListener("pointerout", (e) => {
+    const t = e.target.closest(RAIL_ITEMS);
+    if (t && !t.contains(e.relatedTarget)) hideTip();
+  });
+  document.addEventListener("focusin", (e) => { const t = e.target.closest(RAIL_ITEMS); if (t) showTip(t); else hideTip(); });
+  document.addEventListener("htmx:beforeRequest", hideTip);
+
   // ---------------------------------------------------------------- Alpine components
   document.addEventListener("alpine:init", () => {
     // Sidebar: open on mobile, collapse on desktop (remembered per browser).
@@ -394,7 +456,20 @@
         try { this.collapsed = localStorage.getItem("sidebar-collapsed") === "1"; } catch (e) { /* storage off */ }
         this.$watch("collapsed", (v) => {
           try { localStorage.setItem("sidebar-collapsed", v ? "1" : "0"); } catch (e) { /* storage off */ }
-          setTimeout(() => document.querySelectorAll(".nav").forEach((n) => placeNav(n, null, false)), 260);
+          hideTip();
+          // Width changes only; keep the active-page marker glued to its link while it animates.
+          const until = performance.now() + 420;
+          const follow = () => {
+            document.querySelectorAll(".nav").forEach((n) => placeNav(n, null, false));
+            if (performance.now() < until) requestAnimationFrame(follow);
+          };
+          requestAnimationFrame(follow);
+        });
+        // "[" toggles the sidebar (when not typing).
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "[" && !e.ctrlKey && !e.metaKey && !e.altKey
+              && !/input|textarea|select/i.test(document.activeElement.tagName)
+              && !document.activeElement.isContentEditable) { this.collapsed = !this.collapsed; }
         });
       },
     }));

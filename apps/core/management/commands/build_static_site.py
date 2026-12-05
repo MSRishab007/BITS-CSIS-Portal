@@ -53,7 +53,7 @@ class Command(BaseCommand):
         parser.add_argument("--out", default="_site")
         parser.add_argument("--base", default="/", help="URL prefix the site is served under, e.g. /BITS-CSIS-Portal/")
         parser.add_argument("--live-demo", default="", help="Optional link to a live (Render) demo.")
-        parser.add_argument("--user", default="head.csis")
+        parser.add_argument("--user", default="ira.sundaram")
 
     def handle(self, *args, out, base, live_demo, user, **opts):
         base = "/" + base.strip("/") + "/" if base.strip("/") else "/"

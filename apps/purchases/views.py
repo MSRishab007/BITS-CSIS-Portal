@@ -172,19 +172,31 @@ def purchase_edit(request, pk):
 
 def _history(purchase, limit=60):
     """Changes to the invoice, its items and their units, newest first."""
-    # SQLite can reuse the id of a deleted row, so history from before this
-    # record was created belongs to something else that had the same id.
-    since = purchase.created_at
-    item_history = PurchaseItem.history.filter(purchase_id=purchase.pk, history_date__gte=since)
-    item_ids = list(item_history.values_list("id", flat=True).distinct())
-    item_added = dict(item_history.filter(history_type="+").values_list("id", "history_date"))
+    # SQLite can reuse the id of a deleted row, so the history tables may also
+    # hold records of an earlier invoice (and its items/units) with the same
+    # ids. Those are cut off by history_id, which only ever increases, rather
+    # than by time: on Windows the clock is coarse enough for timestamps to tie.
+    added = purchase.history.filter(history_type="+").order_by("-history_id").first()
+    start_id = added.history_id if added else 0
+    start_date = added.history_date if added else purchase.created_at
+
+    def after_old_deletions(qs):
+        """Records of each object after its last deletion that happened before this invoice existed."""
+        cut = {}
+        for obj_id, hid in qs.filter(history_type="-", history_date__lte=start_date).values_list("id", "history_id"):
+            cut[obj_id] = max(cut.get(obj_id, 0), hid)
+        return [h for h in qs.select_related("history_user") if h.history_id > cut.get(h.id, 0)]
+
+    item_records = after_old_deletions(PurchaseItem.history.filter(purchase_id=purchase.pk))
+    item_ids = {h.id for h in item_records}
+    item_added = {h.id: h.history_date for h in item_records if h.history_type == "+"}
     records = sorted(
-        chain(purchase.history.filter(history_date__gte=since).select_related("history_user"),
-              item_history.select_related("history_user"),
-              Asset.history.filter(item_id__in=item_ids, history_date__gte=since).select_related("history_user")),
-        key=lambda h: h.history_date, reverse=True,
+        chain(purchase.history.filter(history_id__gte=start_id).select_related("history_user"),
+              item_records,
+              after_old_deletions(Asset.history.filter(item_id__in=item_ids))),
+        key=lambda h: (h.history_date, h.history_id), reverse=True,
     )[:limit]
-    names = dict(item_history.order_by("history_date").values_list("id", "item_name"))  # latest name wins
+    names = {h.id: h.item_name for h in sorted(item_records, key=lambda h: h.history_id)}  # latest name wins
     history = []
     for h in records:
         changes = []

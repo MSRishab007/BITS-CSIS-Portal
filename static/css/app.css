@@ -59,7 +59,7 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   --snap: cubic-bezier(.3, 1.3, .5, 1);
   --sidebar: 268px;
-  --sidebar-collapsed: 76px;
+  --sidebar-collapsed: 64px;   /* 12px padding + 40px items: icons sit exactly where they are when open */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -131,8 +131,8 @@ h3 { font-size: .92rem; font-weight: 600; }
 }
 
 /* ---------- App shell ---------- */
-.app { display: grid; grid-template-columns: var(--sidebar) 1fr; min-height: 100vh; transition: grid-template-columns .25s var(--ease); }
-.app.collapsed { grid-template-columns: var(--sidebar-collapsed) 1fr; }
+.app { --sb: var(--sidebar); display: grid; grid-template-columns: var(--sb) 1fr; min-height: 100vh;
+  transition: grid-template-columns .34s var(--ease); position: relative; }
 .sidebar {
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px;
   padding: 0 12px 14px; background: var(--surface); border-right: 1px solid var(--line); overflow: hidden auto;
@@ -146,12 +146,6 @@ h3 { font-size: .92rem; font-weight: 600; }
 .brand-name { font-weight: 700; font-size: 1.02rem; letter-spacing: -.02em; line-height: 1.15; display: block; }
 .brand-sub { display: block; font-size: .72rem; color: var(--muted); line-height: 1.3; margin-top: 3px; }
 .brand-sub::after { content: ""; display: block; width: 28px; height: 2px; margin-top: 7px; border-radius: 2px; background: var(--bits-gold); }
-.app.collapsed .brand { justify-content: center; padding-left: 0; padding-right: 0; }
-.app.collapsed .brand-logo { width: 44px; height: 44px; }
-.app.collapsed .brand-text, .app.collapsed .nav-label, .app.collapsed .nav-section,
-.app.collapsed .sidebar-foot .user-meta, .app.collapsed .foot-links, .app.collapsed .sidebar .btn-label, .app.collapsed .kbd-hint { display: none; }
-.app.collapsed .sidebar .btn-new { padding: 10px 0; }
-.app.collapsed .nav-link { justify-content: center; }
 
 .nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
 .nav-indicator {
@@ -167,17 +161,26 @@ h3 { font-size: .92rem; font-weight: 600; }
 .nav-link.active { color: var(--accent-text); background: transparent; }
 .nav-link svg { width: 18px; height: 18px; flex: none; }
 .nav-section { margin: 16px 11px 6px; font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.sidebar .btn-new { margin: 0 0 14px; justify-content: center; }
-.cmdk-trigger { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 11px; margin-bottom: 10px; width: 100%;
+/* Sidebar items keep their size on short screens (the sidebar scrolls instead of squeezing them). */
+.sidebar > * { flex-shrink: 0; }
+.sidebar .btn-new { margin: 0 0 14px; justify-content: center; height: 42px; font-size: .92rem; gap: 8px;
+  border-radius: 10px; box-shadow: 0 1px 2px rgba(11, 124, 173, .25), 0 4px 14px -4px rgba(11, 124, 173, .45);
+  transition: transform .15s var(--ease), box-shadow .2s var(--ease), background .15s; }
+.sidebar .btn-new svg { flex: none; width: 18px; height: 18px; transition: transform .25s var(--snap); }
+.sidebar .btn-new:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(11, 124, 173, .25), 0 8px 20px -6px rgba(11, 124, 173, .55); }
+.sidebar .btn-new:hover svg { transform: rotate(90deg); }
+.sidebar .btn-new:active { transform: scale(.98); }
+.cmdk-trigger { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; overflow: hidden; white-space: nowrap; margin-bottom: 10px; width: 100%;
   border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); color: var(--muted); font: inherit; cursor: pointer; }
 .cmdk-trigger:hover { border-color: var(--line-strong); color: var(--text-2); }
-.cmdk-trigger svg { width: 16px; height: 16px; }
-.app.collapsed .cmdk-trigger { justify-content: center; padding: 0; }
+.cmdk-trigger svg { width: 16px; height: 16px; flex: none; }
 .kbd-hint { margin-left: auto; }
 kbd, .kbd { font-family: var(--mono); font-size: .7rem; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line-strong);
   border-bottom-width: 2px; background: var(--surface); color: var(--text-2); }
 .sidebar-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
-.user-chip { display: flex; align-items: center; gap: 10px; padding: 6px; }
+.user-chip { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 3px; overflow: hidden; }
+.user-meta { min-width: 0; flex: 1; }
+.user-chip .name, .user-chip .role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 650; font-size: .82rem;
   color: var(--text); border: 2px solid transparent;
   /* Tri-colour ring: surface fill inside, conic BITS colours in the border area */
@@ -185,10 +188,7 @@ kbd, .kbd { font-family: var(--mono); font-size: .7rem; padding: 1px 6px; border
               conic-gradient(var(--bits-yellow) 0 33.3%, var(--bits-blue) 0 66.6%, var(--bits-red) 0) border-box; }
 .user-chip .name { font-weight: 600; font-size: .85rem; line-height: 1.2; display: block; }
 .user-chip .role { font-size: .72rem; color: var(--muted); display: block; }
-.foot-links { display: flex; gap: 14px; padding: 6px 6px 0; font-size: .8rem; }
-.collapse-btn { margin-left: auto; }
-.app.collapsed .user-chip { justify-content: center; }
-.app.collapsed .collapse-btn { margin: 0; }
+.foot-links { display: flex; gap: 14px; padding: 6px 6px 0; font-size: .8rem; white-space: nowrap; }
 
 .main { min-width: 0; }
 .mobile-bar { display: none; }
@@ -787,10 +787,38 @@ a.hbar-label:hover { color: var(--accent-text); }
 .input:focus, .field input:focus, .field select:focus, .field textarea:focus { animation: ring-in .25s var(--ease); }
 @keyframes ring-in { from { box-shadow: 0 0 0 0 var(--accent-soft); } }
 
+/* ---------- More motion (all switched off by "reduce motion") ---------- */
+/* Page heading: the tri-colour mark draws in */
+.page-head .eyebrow::before { transform-origin: left; animation: grow-x .55s var(--ease) .1s both; }
+/* Primary buttons: a soft sheen passes on hover */
+.btn-primary { position: relative; overflow: hidden; }
+.btn-primary::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .28) 50%, transparent 70%); }
+.btn-primary:hover::after { transform: translateX(120%); transition: transform .7s var(--ease); }
+/* Sidebar: the active page's icon gives a small pop when you arrive */
+.nav-link.just-active svg { animation: icon-pop .45s var(--snap); }
+@keyframes icon-pop { 0% { transform: scale(1); } 40% { transform: scale(1.25) rotate(-6deg); } 100% { transform: none; } }
+/* Avatar ring turns once on hover */
+.avatar { transition: transform .6s var(--snap); }
+.user-chip:hover .avatar, .avatar:hover { transform: rotate(360deg); }
+/* Cards further down the page rise in as they scroll into view */
+.reveal-on-scroll { opacity: 0; transform: translateY(14px); }
+.reveal-on-scroll.revealed { opacity: 1; transform: none; transition: opacity .5s var(--ease), transform .55s var(--ease); }
+/* A number that changed with the filters glows briefly */
+.value-changed { animation: value-glow 1.1s var(--ease); border-radius: 6px; }
+@keyframes value-glow { 0% { background: color-mix(in srgb, var(--bits-yellow) 28%, transparent); } 100% { background: transparent; } }
+/* Chart cards: border picks up the accent on hover */
+.viz-card { transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+.viz-card:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: var(--shadow); }
+/* Menus and multi-selects: chevrons turn when open */
+.ms-trigger svg:last-child { transition: transform .25s var(--ease); }
+.ms-trigger.open svg:last-child { transform: rotate(180deg); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .tilt { transform: none !important; }
   .sk { animation: none !important; }
+  .reveal-on-scroll { opacity: 1 !important; transform: none !important; }
   @view-transition { navigation: none; }
 }
 
@@ -936,3 +964,54 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
   transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: transform .25s var(--ease), opacity .25s var(--ease); }
 .preview-note::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 2px; background: var(--tri); }
 .preview-note.show { transform: translate(-50%, 0); opacity: 1; }
+
+/* ---------- Sidebar: collapse to an icon rail ----------
+   Both states share exactly the same vertical layout: nothing is removed or
+   resized, so no item moves up or down. Only the width animates; labels fade
+   and slide while the rail closes, and return once it has opened. Icons are
+   placed so they sit on the rail's centre line in both states.           */
+.brand { overflow: visible; }
+.brand-logo { transform-origin: left center; }
+.brand-text { flex: none; width: 168px; transition: opacity .2s var(--ease) .12s, transform .3s var(--ease) .1s; }
+.nav-link { overflow: hidden; white-space: nowrap; }
+.nav-label, .kbd-hint, .sidebar .btn-label, .user-meta, .foot-links {
+  transition: opacity .2s var(--ease) .12s, transform .3s var(--ease) .1s, max-width .34s var(--ease), margin .34s var(--ease); }
+.sidebar .btn-new { gap: 0; overflow: hidden; white-space: nowrap; transition: padding .34s var(--ease), transform .15s var(--ease), box-shadow .2s var(--ease); }
+.sidebar .btn-label { display: inline-block; max-width: 160px; margin-left: 8px; }
+.nav-section { position: relative; white-space: nowrap; transition: color .2s var(--ease) .12s; }
+.nav-section::after { content: ""; position: absolute; left: 0; top: 50%; width: 18px; height: 1px; border-radius: 1px;
+  background: var(--line-strong); opacity: 0; transform: scaleX(.3); transition: opacity .2s var(--ease), transform .3s var(--ease); }
+
+@media (min-width: 901px) {
+  .app.collapsed { --sb: var(--sidebar-collapsed); }
+  .app.collapsed .brand-logo { transform: translateX(-6px) scale(.625); }
+  .app.collapsed .brand:hover .brand-logo { transform: translateX(-6px) scale(.66); }
+  .app.collapsed .brand-text, .app.collapsed .nav-label, .app.collapsed .kbd-hint,
+  .app.collapsed .user-meta, .app.collapsed .foot-links {
+    opacity: 0; transform: translateX(-8px); pointer-events: none; transition-delay: 0s; }
+  .app.collapsed .sidebar .btn-new { padding: 0 11px; }
+  .app.collapsed .sidebar .btn-label { opacity: 0; max-width: 0; margin-left: 0; transition-delay: 0s; }
+  .app.collapsed .nav-section { color: transparent; transition-delay: 0s; }
+  .app.collapsed .nav-section::after { opacity: 1; transform: none; transition-delay: .1s; }
+}
+
+/* Round handle on the sidebar's edge, beside the logo */
+.rail-toggle { position: fixed; z-index: 60; top: 44px; left: calc(var(--sb) - 12px); width: 24px; height: 24px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface);
+  color: var(--muted); box-shadow: var(--shadow); cursor: pointer; opacity: .55;
+  transition: left .34s var(--ease), opacity .2s, color .15s, border-color .15s, transform .2s var(--snap); }
+.rail-toggle svg { width: 14px; height: 14px; transition: transform .34s var(--ease); }
+.app.collapsed .rail-toggle svg { transform: rotate(180deg); }
+.sidebar:hover ~ .rail-toggle, .rail-toggle:hover, .rail-toggle:focus-visible { opacity: 1; }
+.rail-toggle:hover { color: var(--accent-text); border-color: var(--accent); transform: scale(1.12); }
+.rail-toggle:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (max-width: 900px) { .rail-toggle { display: none; } }
+
+/* Labels in the collapsed rail appear as tooltips (see app.js) */
+.rail-tip { position: fixed; z-index: 120; pointer-events: none; padding: 6px 10px; border-radius: 8px; font-size: .8rem; font-weight: 550;
+  color: #fff; background: #101040; box-shadow: var(--shadow-lg); white-space: nowrap;
+  opacity: 0; transform: translate(-4px, -50%) scale(.96); transform-origin: left center;
+  transition: opacity .14s var(--ease), transform .18s var(--ease); }
+.rail-tip::before { content: ""; position: absolute; left: -4px; top: 50%; width: 8px; height: 8px; background: inherit;
+  transform: translateY(-50%) rotate(45deg); border-radius: 2px; }
+.rail-tip.show { opacity: 1; transform: translate(0, -50%) scale(1); }

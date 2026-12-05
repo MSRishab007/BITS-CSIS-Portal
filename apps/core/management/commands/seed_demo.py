@@ -23,14 +23,16 @@ from apps.catalog.models import Category, FundingSource, ItemType, Vendor, Venue
 from apps.purchases.models import Asset, Purchase, PurchaseItem
 
 DOMAIN = "pilani.bits-pilani.ac.in"
+# Fictional people: the demo and the public preview must never show real names.
 PEOPLE = [  # (username, full name, role)
     ("admin", "Portal Admin", Role.ADMIN),
-    ("head.csis", "Prof. Navneet Goyal", Role.HOD),
-    ("anita.sharma", "Dr. Anita Sharma", Role.FACULTY),
-    ("ravi.kumar", "Prof. Ravi Kumar", Role.FACULTY),
-    ("priya.menon", "Dr. Priya Menon", Role.FACULTY),
-    ("rahul.verma", "Dr. Rahul Verma", Role.FACULTY),
+    ("ira.sundaram", "Prof. Ira Sundaram", Role.HOD),
+    ("kabir.malhotra", "Dr. Kabir Malhotra", Role.FACULTY),
+    ("leela.nair", "Dr. Leela Nair", Role.FACULTY),
+    ("omkar.joshi", "Prof. Omkar Joshi", Role.FACULTY),
+    ("tara.fernandes", "Dr. Tara Fernandes", Role.FACULTY),
 ]
+HOD = "ira.sundaram"
 VENUES = ["Lab 6105", "Lab 6106", "IPC Server Room (6113)", "ADAPT Lab", "Faculty Block 6120", "Networks Lab 6008"]
 VENDORS = ["Dell India Pvt. Ltd.", "Lenovo India", "HP India Sales", "NVIDIA Graphics Pvt Ltd", "TP-Link Distributors",
            "Croma Retail", "Amazon Business", "Logitech India", "Cisco Systems India"]
@@ -98,11 +100,11 @@ class Command(BaseCommand):
 
     def _purchases(self, rng, people, venues, vendors):
         today = timezone.localdate()
-        faculty = [u for u in people.values() if u.role == Role.FACULTY] + [people["head.csis"]]
+        faculty = [u for u in people.values() if u.role == Role.FACULTY] + [people[HOD]]
         funding = {f.name: f for f in FundingSource.objects.all()}
         types = {(t.category.name, t.name): t for t in ItemType.objects.select_related("category")}
         cats = {c.name: c for c in Category.objects.all()}
-        admins = ["CSIS Technical Staff", "Mr. Shailesh Kumar"]
+        admins = ["CSIS Technical Staff", "Mr. Dev Prakash (lab staff)"]
         n_invoices = n_units = 0
         serial_no = 1000
         for i in range(45):
@@ -155,7 +157,7 @@ class Command(BaseCommand):
     def _cluster(self, people):
         """The department's GPU cluster, as it appears in the old inventory sheet."""
         servers = Category.objects.get(name="Server/GPU Resources")
-        p = Purchase.objects.create(owner=people["head.csis"], created_by=people["admin"], kind=Purchase.Kind.EXISTING,
+        p = Purchase.objects.create(owner=people[HOD], created_by=people["admin"], kind=Purchase.Kind.EXISTING,
                                     remarks="Imported from the department inventory sheet (as on 25-06-2025).")
         room = Venue.get_or_create_by_name("IPC Server Room (6113)")[0]
         item = PurchaseItem.objects.create(

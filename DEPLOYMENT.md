@@ -218,7 +218,7 @@ configuration and restarts gracefully, then confirms the site answers.
 3. Wait for the first deploy (about 3–5 minutes). The site is at
    `https://bits-csis-portal.onrender.com` (or the name Render shows).
 4. The sign-in page shows one-click buttons for the demo accounts
-   (`head.csis`, `anita.sharma`, `admin`; password `Demo-pass-2026`, set by
+   (`ira.sundaram` HoD, `kabir.malhotra` faculty, `admin`; all names fictional; password `Demo-pass-2026`, set by
    `DEMO_PASSWORD`).
 
 What happens on each start (`deploy/render/start.sh`): migrations run, and with

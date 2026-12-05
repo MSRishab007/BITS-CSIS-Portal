@@ -277,15 +277,26 @@ class UndatedRecordsTests(UnitTestBase):
         self.assertEqual(self.client.get(reverse("assets:export")).status_code, 200)
 
     def test_history_ignores_a_deleted_record_with_the_same_id(self):
-        old = self.make_item(invoice="OLD-1")
-        old_id = old.purchase_id
-        old.purchase.delete()
-        # SQLite hands out the same id again after the newest row is deleted; do it explicitly here.
-        new = Purchase.objects.create(pk=old_id, owner=self.f1, vendor=self.dell, invoice_number="NEW-1",
-                                      purchase_date=datetime.date(2026, 2, 1), bill_amount=1)
+        from unittest import mock
+
+        from django.utils import timezone
+        # Freeze the clock so every timestamp ties, as happens on Windows when
+        # things occur within the same clock tick.
+        frozen = timezone.now()
+        with mock.patch("django.utils.timezone.now", return_value=frozen):
+            old = self.make_item(invoice="OLD-1")
+            old_id = old.purchase_id
+            old.purchase.delete()
+            # SQLite hands out the same id again after the newest row is deleted; do it explicitly here.
+            new = Purchase.objects.create(pk=old_id, owner=self.f1, vendor=self.dell, invoice_number="NEW-1",
+                                          purchase_date=datetime.date(2026, 2, 1), bill_amount=1)
+            PurchaseItem.objects.create(purchase=new, category=self.servers, item_type=self.server,
+                                        item_name="New server", funding_source=self.fund).sync_units()
         self.client.force_login(self.f1)
         r = self.client.get(reverse("purchases:detail", args=[new.pk]))
         self.assertNotContains(r, "Removed")
+        self.assertNotContains(r, "Dell PowerEdge R7525")   # the old invoice's item
+        self.assertContains(r, "Added</strong> item “New server”")
 
 
 class AttentionAndChecksTests(UnitTestBase):
@@ -342,7 +353,7 @@ class DemoTests(TestCase):
         self.assertTrue(Asset.objects.filter(serial_number="8DX3LP3").exists())
         call_command("seed_demo", stdout=io.StringIO())
         self.assertEqual(Purchase.objects.count(), 46)
-        self.assertTrue(User.objects.get(username="head.csis").check_password("Demo-pass-2026"))
+        self.assertTrue(User.objects.get(username="ira.sundaram").check_password("Demo-pass-2026"))
 
     @override_settings(DEMO_MODE=True)
     def test_demo_mode_sign_in_helpers(self):

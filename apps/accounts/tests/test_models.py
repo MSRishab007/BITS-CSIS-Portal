@@ -50,9 +50,9 @@ class UserModelTests(TestCase):
             User.objects.create_user(f"d@{DOMAIN}", "x", full_name="D", employee_id="P123")
 
     def test_short_name_skips_titles(self):
-        u = User(full_name="Prof. Navneet Goyal")
-        self.assertEqual(u.get_short_name(), "Navneet")
-        self.assertEqual(User(full_name="Dr Anita Sharma").get_short_name(), "Anita")
+        u = User(full_name="Prof. Ira Sundaram")
+        self.assertEqual(u.get_short_name(), "Ira")
+        self.assertEqual(User(full_name="Dr Leela Nair").get_short_name(), "Leela")
 
     def test_deactivation_timestamp(self):
         u = User.objects.create_user(f"t@{DOMAIN}", "x", full_name="T")

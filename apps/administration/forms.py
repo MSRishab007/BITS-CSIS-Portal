@@ -35,8 +35,8 @@ class BulkPeopleForm(forms.Form):
 
     lines = forms.CharField(
         label="People to add",
-        widget=forms.Textarea(attrs={"rows": 8, "placeholder": "Ravi Kumar, ravi.kumar@pilani.bits-pilani.ac.in\n"
-                                                               "Anita Sharma, anita.sharma@pilani.bits-pilani.ac.in, HoD"}),
+        widget=forms.Textarea(attrs={"rows": 8, "placeholder": "Kabir Malhotra, kabir.malhotra@pilani.bits-pilani.ac.in\n"
+                                                               "Leela Nair, leela.nair@pilani.bits-pilani.ac.in, HoD"}),
         help_text="One person per line: name, email. Add a third value 'HoD' to make someone HoD. "
                   "You can paste two columns straight from Excel.",
     )

@@ -31,8 +31,8 @@
       </span>
     </a>
 
-    <a class="btn btn-primary btn-new" href="{% url 'purchases:create' %}" title="New purchase">{% include "partials/icon.html" with name="plus" %}<span class="btn-label">New purchase</span></a>
-    <button type="button" class="cmdk-trigger" @click="$dispatch('open-cmdk')" title="Search (Ctrl+K)">
+    <a class="btn btn-primary btn-new" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %}<span class="btn-label">New purchase</span></a>
+    <button type="button" class="cmdk-trigger" @click="$dispatch('open-cmdk')" aria-label="Search (Ctrl+K)">
       {% include "partials/icon.html" with name="search" %}<span class="nav-label">Search…</span><span class="kbd-hint"><kbd>Ctrl</kbd> <kbd>K</kbd></span>
     </button>
 
@@ -40,23 +40,23 @@
     <nav class="nav" aria-label="Main">
       <span class="nav-indicator" aria-hidden="true"></span>
       <div id="nav-links">
-      <a class="nav-link {% if path == '/' %}active{% endif %}" href="{% url 'core:home' %}" title="Dashboard">{% include "partials/icon.html" with name="home" %}<span class="nav-label">Dashboard</span></a>
-      <a class="nav-link {% if path|slice:':11' == '/purchases/' and path != '/purchases/new/' and path|slice:':16' != '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:list' %}" title="Purchases">
+      <a class="nav-link {% if path == '/' %}active{% endif %}" href="{% url 'core:home' %}">{% include "partials/icon.html" with name="home" %}<span class="nav-label">Dashboard</span></a>
+      <a class="nav-link {% if path|slice:':11' == '/purchases/' and path != '/purchases/new/' and path|slice:':16' != '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:list' %}">
         {% include "partials/icon.html" with name="list" %}<span class="nav-label">{% if user.can_view_all_records %}All purchases{% else %}My purchases{% endif %}</span></a>
-      <a class="nav-link {% if path|slice:':8' == '/assets/' %}active{% endif %}" href="{% url 'assets:register' %}" title="Asset register">{% include "partials/icon.html" with name="server" %}<span class="nav-label">Asset register</span></a>
-      <a class="nav-link {% if path|slice:':11' == '/analytics/' %}active{% endif %}" href="{% url 'analytics:overview' %}" title="Analytics">
+      <a class="nav-link {% if path|slice:':8' == '/assets/' %}active{% endif %}" href="{% url 'assets:register' %}">{% include "partials/icon.html" with name="server" %}<span class="nav-label">Asset register</span></a>
+      <a class="nav-link {% if path|slice:':11' == '/analytics/' %}active{% endif %}" href="{% url 'analytics:overview' %}">
         {% include "partials/icon.html" with name="chart" %}<span class="nav-label">Analytics</span></a>
-      <a class="nav-link {% if path|slice:':16' == '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:bulk_upload' %}" title="Bulk upload">
+      <a class="nav-link {% if path|slice:':16' == '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:bulk_upload' %}">
         {% include "partials/icon.html" with name="file" %}<span class="nav-label">Bulk upload</span></a>
       {% if user.can_manage_faculty %}
         <div class="nav-section">Manage</div>
-        <a class="nav-link {% if path|slice:':15' == '/manage/people/' %}active{% endif %}" href="{% url 'administration:people' %}" title="People">
+        <a class="nav-link {% if path|slice:':15' == '/manage/people/' %}active{% endif %}" href="{% url 'administration:people' %}">
           {% include "partials/icon.html" with name="users" %}<span class="nav-label">People</span></a>
-        <a class="nav-link {% if path|slice:':14' == '/manage/lists/' or path|slice:':14' == '/manage/types/' %}active{% endif %}" href="{% url 'administration:lookups_home' %}" title="Lists & fields">
+        <a class="nav-link {% if path|slice:':14' == '/manage/lists/' or path|slice:':14' == '/manage/types/' %}active{% endif %}" href="{% url 'administration:lookups_home' %}">
           {% include "partials/icon.html" with name="settings" %}<span class="nav-label">Lists &amp; fields</span></a>
       {% endif %}
       {% if user.is_staff %}
-        <a class="nav-link" href="{% url 'admin:index' %}" title="Technical admin" hx-boost="false">{% include "partials/icon.html" with name="box" %}<span class="nav-label">Technical admin</span></a>
+        <a class="nav-link" href="{% url 'admin:index' %}" hx-boost="false">{% include "partials/icon.html" with name="box" %}<span class="nav-label">Technical admin</span></a>
       {% endif %}
       </div>
     </nav>
@@ -64,9 +64,8 @@
 
     <div class="sidebar-foot">
       <div class="user-chip">
-        <span class="avatar">{{ user.full_name|slice:":1"|upper }}</span>
+        <span class="avatar" aria-label="{{ user.full_name }}">{{ user.full_name|slice:":1"|upper }}</span>
         <span class="user-meta"><span class="name">{{ user.full_name }}</span><span class="role">{{ user.get_role_display }} · {{ user.username }}</span></span>
-        <button type="button" class="btn btn-ghost btn-sm btn-icon collapse-btn" @click="collapsed = !collapsed" :title="collapsed ? 'Expand menu' : 'Collapse menu'">{% include "partials/icon.html" with name="sidebar" %}</button>
       </div>
       <div class="foot-links">
         <a href="{% url 'core:help' %}">Help</a>
@@ -75,6 +74,8 @@
       </div>
     </div>
   </aside>
+  <button type="button" class="rail-toggle" @click="collapsed = !collapsed" :aria-label="collapsed ? 'Expand menu' : 'Collapse menu'"
+          :aria-expanded="!collapsed" :title="(collapsed ? 'Expand' : 'Collapse') + ' menu ( [ )'">{% include "partials/icon.html" with name="chevron-left" %}</button>
   <div class="scrim" x-show="nav" x-cloak @click="nav = false" x-transition.opacity></div>
 
   <div class="main">

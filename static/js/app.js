@@ -411,6 +411,17 @@
     a.click();
   };
 
+  // ---------------------------------------------------------------- logo spin
+  // One full turn per hover; it completes even if the pointer leaves early.
+  document.addEventListener("pointerover", (e) => {
+    const brand = e.target.closest(".brand");
+    if (!brand || reduceMotion || brand.contains(e.relatedTarget)) return;
+    const logo = brand.querySelector(".brand-logo");
+    if (!logo || logo.classList.contains("spin")) return;
+    logo.classList.add("spin");
+    logo.addEventListener("animationend", () => logo.classList.remove("spin"), { once: true });
+  });
+
   // ---------------------------------------------------------------- button ripple
   // A soft circle spreads from where a button is pressed.
   document.addEventListener("pointerdown", (e) => {

@@ -893,10 +893,11 @@ a.hbar-label:hover { color: var(--accent-text); }
 @keyframes badge-in { from { opacity: 0; transform: scale(.7); } }
 /* Clickable table rows press slightly */
 .table tbody tr:has(a.row-link):active td { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); transition: none; }
-/* The BITS logo turns a little and settles when hovered */
-.brand:hover .brand-logo { animation: logo-nudge .6s var(--snap); }
-@keyframes logo-nudge { 30% { transform: rotate(-8deg) scale(1.06); } 60% { transform: rotate(4deg) scale(1.04); } }
-.app.collapsed .brand:hover .brand-logo { animation: none; }
+/* The BITS emblem spins once when hovered (app.js adds .spin and lets the turn
+   finish). It animates the separate `rotate` property, so it combines with the
+   size/position transform used by the collapsed sidebar. */
+.brand-logo.spin { animation: logo-spin .9s cubic-bezier(.45, 0, .2, 1); }
+@keyframes logo-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
@@ -1055,7 +1056,7 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
    and slide while the rail closes, and return once it has opened. Icons are
    placed so they sit on the rail's centre line in both states.           */
 .brand { overflow: visible; }
-.brand-logo { transform-origin: left center; }
+.brand-logo { transform-origin: center; }
 .brand-text { flex: none; width: 168px; transition: opacity .2s var(--ease) .12s, transform .3s var(--ease) .1s; }
 .nav-link { overflow: hidden; white-space: nowrap; }
 .nav-label, .kbd-hint, .sidebar .btn-label, .user-meta, .foot-links {
@@ -1068,8 +1069,9 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 
 @media (min-width: 901px) {
   .app.collapsed { --sb: var(--sidebar-collapsed); }
-  .app.collapsed .brand-logo { transform: translateX(-6px) scale(.625); }
-  .app.collapsed .brand:hover .brand-logo { transform: translateX(-6px) scale(.66); }
+  /* 40px emblem centred on the rail (its centre moves from 50px to 32px) */
+  .app.collapsed .brand-logo { transform: translateX(-18px) scale(.625); }
+  .app.collapsed .brand:hover .brand-logo { transform: translateX(-18px) scale(.66); }
   .app.collapsed .brand-text, .app.collapsed .nav-label, .app.collapsed .kbd-hint,
   .app.collapsed .user-meta, .app.collapsed .foot-links {
     opacity: 0; transform: translateX(-8px); pointer-events: none; transition-delay: 0s; }

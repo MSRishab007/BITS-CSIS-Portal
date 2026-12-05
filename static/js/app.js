@@ -411,8 +411,8 @@
     a.click();
   };
 
-  // ---------------------------------------------------------------- logo spin
-  // One full turn per hover; it completes even if the pointer leaves early.
+  // ---------------------------------------------------------------- logo flip
+  // One coin-flip per hover; it completes even if the pointer leaves early.
   document.addEventListener("pointerover", (e) => {
     const brand = e.target.closest(".brand");
     if (!brand || reduceMotion || brand.contains(e.relatedTarget)) return;

@@ -141,8 +141,9 @@ h3 { font-size: .92rem; font-weight: 600; }
 .sidebar > .tri-stripe { margin: 0 -12px 18px; border-radius: 0; height: 4px; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 2px 6px 18px; color: var(--text); }
 .brand:hover { text-decoration: none; }
-.brand-logo { width: 64px; height: 64px; flex: none; object-fit: contain; transition: width .25s var(--ease), height .25s var(--ease), transform .3s var(--snap); }
-.brand:hover .brand-logo { transform: scale(1.04); }
+.brand-logo { width: 64px; height: 64px; flex: none; object-fit: contain;
+  transition: translate .34s var(--ease), scale .3s var(--snap); }
+.brand:hover .brand-logo { scale: 1.04; }
 .brand-text { min-width: 0; }
 .brand-name { font-weight: 700; font-size: 1.02rem; letter-spacing: -.02em; line-height: 1.15; display: block; }
 .brand-sub { display: block; font-size: .72rem; color: var(--muted); line-height: 1.3; margin-top: 3px; }
@@ -893,11 +894,13 @@ a.hbar-label:hover { color: var(--accent-text); }
 @keyframes badge-in { from { opacity: 0; transform: scale(.7); } }
 /* Clickable table rows press slightly */
 .table tbody tr:has(a.row-link):active td { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); transition: none; }
-/* The BITS emblem spins once when hovered (app.js adds .spin and lets the turn
-   finish). It animates the separate `rotate` property, so it combines with the
-   size/position transform used by the collapsed sidebar. */
-.brand-logo.spin { animation: logo-spin .9s cubic-bezier(.45, 0, .2, 1); }
-@keyframes logo-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+/* The BITS emblem flips once around its vertical axis when hovered, like a
+   coin (app.js adds .spin and lets the flip finish). It animates the separate
+   `rotate` property, so it combines with the size/position transform used by
+   the collapsed sidebar; the brand's perspective gives it depth. */
+.brand { perspective: 500px; }
+.brand-logo.spin { animation: logo-flip .85s cubic-bezier(.45, 0, .2, 1); }
+@keyframes logo-flip { from { rotate: y 0deg; } to { rotate: y 360deg; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
@@ -1069,9 +1072,11 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 
 @media (min-width: 901px) {
   .app.collapsed { --sb: var(--sidebar-collapsed); }
-  /* 40px emblem centred on the rail (its centre moves from 50px to 32px) */
-  .app.collapsed .brand-logo { transform: translateX(-18px) scale(.625); }
-  .app.collapsed .brand:hover .brand-logo { transform: translateX(-18px) scale(.66); }
+  /* 40px emblem centred on the rail (its centre moves from 50px to 32px).
+     Separate translate/scale properties (not transform) keep the hover flip
+     turning around the emblem's own centre. */
+  .app.collapsed .brand-logo { translate: -18px 0; scale: .625; }
+  .app.collapsed .brand:hover .brand-logo { scale: .66; }
   .app.collapsed .brand-text, .app.collapsed .nav-label, .app.collapsed .kbd-hint,
   .app.collapsed .user-meta, .app.collapsed .foot-links {
     opacity: 0; transform: translateX(-8px); pointer-events: none; transition-delay: 0s; }

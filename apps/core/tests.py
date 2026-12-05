@@ -64,7 +64,7 @@ class SearchAndShellTests(TestCase):
             self.assertRegex(html, rf'/static/{re.escape(path)}\?v=[0-9a-f]{{8}}"')
         sidebar = html[html.index('<aside class="sidebar"'):html.index("</aside>")]
         self.assertIn("collapse-btn", sidebar)
-        self.assertRegex(html, r'<svg class="i-[a-z-]+" width="18" height="18"')   # icons have a size even without CSS
+        self.assertRegex(html, r'<svg class="i i-[a-z-]+" width="18" height="18"')   # icons have a size even without CSS
 
     def test_smooth_navigation_shell(self):
         self.client.force_login(self.hod)
@@ -156,3 +156,35 @@ class TemplateHygieneTests(TestCase):
                 if "{#" in line and "#}" not in line[line.index("{#"):]:
                     bad.append(f"{path.name}:{n}")
         self.assertEqual(bad, [], "Use {% comment %}…{% endcomment %} for multi-line comments")
+
+
+class ErrorPageAndPolishTests(TestCase):
+    """Branded error pages, named unit-grid cells and animated icon parts."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(f"ira.test@{DOMAIN}", "x", full_name="Ira Test")
+
+    def test_404_and_403_are_branded(self):
+        from django.test import override_settings
+        with override_settings(DEBUG=False):
+            r = self.client.get("/no-such-page/")
+            self.assertEqual(r.status_code, 404)
+            self.assertContains(r, "This page isn't here", status_code=404)
+            self.assertContains(r, "data-back", status_code=404)
+            self.client.force_login(self.user)
+            r = self.client.get("/no-such-page/")
+            self.assertContains(r, 'id="content"', status_code=404)        # inside the app shell
+            r = self.client.get("/manage/people/")
+            self.assertContains(r, "You don't have access", status_code=403)
+
+    def test_500_page_needs_no_context(self):
+        from django.template.loader import render_to_string
+        html = render_to_string("500.html")
+        self.assertIn("Something went wrong", html)
+
+    def test_icons_have_animatable_parts(self):
+        from django.template.loader import render_to_string
+        self.assertIn('class="a-laser"', render_to_string("partials/icon.html", {"name": "scan"}))
+        chart = render_to_string("partials/icon.html", {"name": "chart"})
+        for part in ("a-b1", "a-b2", "a-b3", "a-b4"):
+            self.assertIn(part, chart)

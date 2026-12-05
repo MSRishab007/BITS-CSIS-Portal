@@ -256,6 +256,7 @@
   const readStack = () => { try { return JSON.parse(sessionStorage.getItem(STACK)) || []; } catch (e) { return []; } };
   const writeStack = (st) => { try { sessionStorage.setItem(STACK, JSON.stringify(st.slice(-40))); } catch (e) { /* storage off */ } };
   function recordPage() {
+    if (location.pathname === "/accounts/login/") { writeStack([]); return; }   // new sign-in, fresh history
     const st = readStack(), u = here();
     const skip = !!document.querySelector("[data-back-skip]") || u.startsWith("/accounts/");
     if (st.length && st[st.length - 1].u === u) st[st.length - 1].skip = skip;

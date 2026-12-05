@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block content %}{% include "_error_body.html" with code="404" heading="This page isn't here" message="It may have been removed, or the address was mistyped. Records you don't have access to also show this page." %}{% endblock %}
+{% block auth_content %}<div class="card auth-card">{% include "_error_body.html" with code="404" heading="This page isn't here" message="It may have been removed, or the address was mistyped." %}</div>{% endblock %}

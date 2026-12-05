@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}{% include "_error_body.html" with code="403" heading="You don't have access to this" message="This page is for administrators or the Head of Department. If you need it, ask the department office." %}{% endblock %}
+{% block auth_content %}<div class="card auth-card">{% include "_error_body.html" with code="403" heading="You don't have access to this" message="Sign in with an account that has access." %}</div>{% endblock %}

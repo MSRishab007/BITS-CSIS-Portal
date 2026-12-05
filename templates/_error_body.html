@@ -1,0 +1,14 @@
+{% comment %}Shared body of the 404 and 403 pages: inside the app shell when signed in, on its own otherwise.{% endcomment %}
+<div class="error-page" data-back-skip>
+  <div class="err-code" aria-hidden="true">{% for ch in code %}<span style="--i:{{ forloop.counter0 }}">{{ ch }}</span>{% endfor %}</div>
+  <div class="tri-stripe err-stripe" aria-hidden="true"></div>
+  <h1>{{ heading }}</h1>
+  <p class="muted">{{ message }}</p>
+  <div class="err-actions">
+    {% url 'core:home' as home %}{% include "partials/back.html" with to=home %}
+    {% if user.is_authenticated %}<a class="btn btn-primary" href="{% url 'core:home' %}">{% include "partials/icon.html" with name="home" %} Dashboard</a>
+    <button type="button" class="btn" @click="$dispatch('open-cmdk')">{% include "partials/icon.html" with name="search" %} Search</button>
+    {% else %}<a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in</a>
+    <a class="btn" href="{% url 'scan' %}">{% include "partials/icon.html" with name="scan" %} Scan a label</a>{% endif %}
+  </div>
+</div>

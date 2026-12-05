@@ -257,3 +257,11 @@ class PublicCardAndScannerTests(UnitTestBase):
         self.client.force_login(self.f1)
         r = self.client.get(reverse("assets:labels"), {"q": "8DX3LP3"})
         self.assertEqual(r.status_code, 200)
+
+
+class UnitGridAccessibilityTests(UnitTestBase):
+    def test_grid_cells_are_named(self):
+        item = self.make_item(quantity=2)
+        self.client.force_login(self.f1)
+        r = self.client.get(reverse("purchases:units", args=[item.purchase.pk, item.pk]))
+        self.assertContains(r, 'aria-label="IP address, unit 2"')

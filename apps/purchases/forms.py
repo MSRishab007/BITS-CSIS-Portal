@@ -317,9 +317,13 @@ class UnitForm(forms.ModelForm):
         self.fields["venue"].required = False
         self.fields["venue"].widget = forms.HiddenInput()
         self.fields["venue_name"].widget.attrs["list"] = "venue-options"
+        row = (self.prefix or "").rsplit("-", 1)[-1]
         for f in self.fields.values():  # grid cells use the portal's input style
             css = f.widget.attrs.get("class", "")
             f.widget.attrs["class"] = (css + " input").strip()
+            # Cells have no <label>: name each for screen readers ("IP address, unit 3").
+            if row.isdigit():
+                f.widget.attrs["aria-label"] = f"{str(f.label)[:1].upper()}{str(f.label)[1:]}, unit {int(row) + 1}"
         if self.instance.venue_id and not self.is_bound:
             self.initial.setdefault("venue_name", self.instance.venue.name)
 

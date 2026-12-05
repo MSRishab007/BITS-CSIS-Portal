@@ -12,6 +12,7 @@ body { margin: 0; font-family: "Geist", system-ui, sans-serif; background: #ecee
 .toolbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tri); }
 .tb-back { color: #0b7cad; text-decoration: none; font-weight: 550; font-size: .9rem; }
 .tb-title { display: grid; line-height: 1.25; }
+.tb-title h1 { margin: 0; font-size: 1rem; font-weight: 600; }
 .tb-title span { font-size: .8rem; color: #6b7280; }
 .tb-form { display: flex; gap: 14px; margin-left: auto; flex-wrap: wrap; }
 .tb-form label { display: grid; gap: 2px; font-size: .72rem; font-weight: 600; color: #6b7280; }
@@ -58,4 +59,10 @@ body.plain .label { border-radius: 0; outline: .2mm dashed #9aa1ac; }
   .label { outline: none; }
   .label.empty { visibility: hidden; }
   body.plain .label { outline: .2mm dashed #9aa1ac; }
+}
+
+/* Phones: show the whole A4 sheet scaled down instead of scrolling sideways */
+@media screen and (max-width: 860px) {
+  .sheet { zoom: .44; }
+  .toolbar { flex-wrap: wrap; }
 }

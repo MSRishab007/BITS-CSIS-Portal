@@ -1,0 +1,14 @@
+{% comment %}
+Back button. Goes to the page you came from in the portal, or to `to` (this
+page's parent) when you arrived directly. Pass skip=1 on pages that hold a form,
+so Back from the page after saving doesn't reopen the form.
+At rest: the three BITS dots. Hover: they fold into an arrow. Click: the arrow
+launches left with tri-colour trails, the ring rewinds, and the page slides back.
+{% endcomment %}<a class="back-btn" href="{{ to }}" hx-boost="false" data-back{% if skip %} data-back-skip{% endif %} aria-label="Back">
+  <span class="bk-icon" aria-hidden="true">
+    <span class="bk-ring"></span>
+    <span class="bk-trails"><i></i><i></i><i></i></span>
+    <span class="bk-glyph"><i class="bk-y"></i><i class="bk-b"></i><i class="bk-r"></i></span>
+  </span>
+  <span class="bk-label" aria-hidden="true">{% for ch in "Back" %}<span style="--c:{{ forloop.counter0 }}">{{ ch }}</span>{% endfor %}</span>
+</a>

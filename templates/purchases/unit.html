@@ -2,6 +2,7 @@
 {% load portal_tags %}
 {% block title %}{{ code }} · {{ item.item_name }}{% endblock %}
 {% block content %}
+{% url 'assets:register' as back_to %}{% include "partials/back.html" with to=back_to %}
 <div class="page-head">
   <div>
     <div class="eyebrow">{{ item.category.name }} › {{ item.item_type.name }} · Unit {{ position.0 }} of {{ position.1 }}</div>

@@ -2,6 +2,7 @@
 {% load portal_tags %}
 {% block title %}Units · {{ item.item_name }}{% endblock %}
 {% block content %}
+{% url 'purchases:detail' purchase.pk as back_to %}{% include "partials/back.html" with to=back_to skip=1 %}
 <div class="page-head">
   <div>
     <div class="eyebrow"><a href="{% url 'purchases:detail' purchase.pk %}">{{ purchase.reference }}</a> · Units</div>

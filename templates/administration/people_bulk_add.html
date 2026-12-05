@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Add many people{% endblock %}
 {% block content %}
+{% url 'administration:people' as back_to %}{% include "partials/back.html" with to=back_to skip=1 %}
 <div class="page-head">
   <div><div class="eyebrow">People</div><h1>Add many people at once</h1>
     <p>Paste a list. Everyone gets a temporary password, shown once on the next page.</p></div>

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if mode == "add" %}Add person{% else %}{{ person.full_name }}{% endif %}{% endblock %}
 {% block content %}
+{% url 'administration:people' as back_to %}{% include "partials/back.html" with to=back_to skip=1 %}
 <div class="page-head">
   <div><div class="eyebrow">People</div><h1>{% if mode == "add" %}Add a person{% else %}{{ person.full_name }}{% endif %}</h1>
     <p>{% if mode == "add" %}A temporary password is generated and shown once after saving.{% else %}Added {{ person.date_joined|date:"d M Y" }}{% if person.created_by %} by {{ person.created_by.full_name }}{% endif %} · last changed {{ person.updated_at|date:"d M Y, H:i" }}{% endif %}</p></div>

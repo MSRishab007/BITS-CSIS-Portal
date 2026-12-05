@@ -187,6 +187,7 @@
     root.querySelectorAll(".segmented").forEach(bindSegmented);
     document.querySelectorAll(".nav").forEach(bindNav);
     root.querySelectorAll(".tabs").forEach(bindTabs);
+    document.querySelectorAll("[data-glider]").forEach(bindGlider);
     const counters = root.querySelectorAll("[data-count]");
     if ("IntersectionObserver" in window) {
       const io = new IntersectionObserver((entries) => entries.forEach((en) => {
@@ -196,7 +197,92 @@
     } else counters.forEach(countUp);
   }
   document.addEventListener("DOMContentLoaded", () => init());
-  window.addEventListener("resize", () => document.querySelectorAll(".nav").forEach((n) => placeNav(n, null, false)));
+  window.addEventListener("resize", () => {
+    document.querySelectorAll(".nav").forEach((n) => placeNav(n, null, false));
+    document.querySelectorAll("[data-glider]").forEach((g) => placeGlider(g, false));
+  });
+
+  // ---------------------------------------------------------------- gliders (radio tabs)
+  // A highlight that slides from the old choice to the new one in radio
+  // "tabs" (record type on the purchase form, event kind on the unit log).
+  // What changes with the choice slides in from the side the highlight went:
+  // elements marked .glide-in (shown/hidden by Alpine) and [data-glide-swap]
+  // (text that changes in place). --dir is +1 (moved right/down) or -1.
+  function placeGlider(group, animate = true) {
+    let g = group.querySelector(":scope > .glider");
+    if (!g) {
+      g = document.createElement("span");
+      g.className = "glider"; g.setAttribute("aria-hidden", "true");
+      group.prepend(g);
+    }
+    const on = group.querySelector("label:has(input:checked)");
+    if (!on) { g.style.opacity = "0"; return; }
+    if (!animate) g.style.transition = "none";
+    Object.assign(g.style, { opacity: "1", left: on.offsetLeft + "px", top: on.offsetTop + "px",
+                             width: on.offsetWidth + "px", height: on.offsetHeight + "px" });
+    if (!animate) { void g.offsetWidth; g.style.transition = ""; }
+  }
+  function bindGlider(group) {
+    placeGlider(group, false);
+    if (group.dataset.bound) return;
+    group.dataset.bound = "1";
+    const labels = () => [...group.querySelectorAll("label")];
+    let last = labels().findIndex((l) => l.querySelector("input:checked"));
+    group.addEventListener("change", (e) => {
+      if (!e.target.matches("input[type=radio]")) return;
+      const now = labels().indexOf(e.target.closest("label"));
+      const dir = now >= last ? 1 : -1;
+      last = now;
+      const scope = group.closest("form") || document;
+      scope.style?.setProperty("--dir", dir);
+      document.getElementById("content")?.style.setProperty("--dir", dir);
+      placeGlider(group);
+      const g = group.querySelector(":scope > .glider");
+      g.classList.remove("moving"); void g.offsetWidth; g.classList.add("moving");
+      requestAnimationFrame(() => document.querySelectorAll("#content [data-glide-swap], main [data-glide-swap]").forEach((el) => {
+        el.classList.remove("glide-swap"); void el.offsetWidth; el.classList.add("glide-swap");
+      }));
+    });
+    if ("ResizeObserver" in window) new ResizeObserver(() => placeGlider(group, false)).observe(group);
+  }
+
+  // ---------------------------------------------------------------- back button
+  // Goes to the page you came from inside the portal (skipping forms you have
+  // already submitted), or to the page's parent if you arrived directly.
+  // The arrow launches left, the page slides away to the right and the
+  // previous page comes in from the left, and the loading bar runs backwards.
+  const STACK = "portal-back-stack";
+  const here = () => location.pathname + location.search;
+  const readStack = () => { try { return JSON.parse(sessionStorage.getItem(STACK)) || []; } catch (e) { return []; } };
+  const writeStack = (st) => { try { sessionStorage.setItem(STACK, JSON.stringify(st.slice(-40))); } catch (e) { /* storage off */ } };
+  function recordPage() {
+    const st = readStack(), u = here();
+    const skip = !!document.querySelector("[data-back-skip]") || u.startsWith("/accounts/");
+    if (st.length && st[st.length - 1].u === u) st[st.length - 1].skip = skip;
+    else if (st.length > 1 && st[st.length - 2].u === u) st.pop();      // the browser's own Back
+    else st.push({ u, skip });
+    writeStack(st);
+  }
+  document.addEventListener("DOMContentLoaded", recordPage);
+  window.addEventListener("navigated", () => {
+    recordPage();
+    setTimeout(() => document.documentElement.classList.remove("nav-back"), 650);
+  });
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-back]");
+    if (!btn || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (btn.classList.contains("launch")) return;
+    const st = readStack(), u = here();
+    let i = st.length - 1;
+    while (i >= 0 && (st[i].u === u || st[i].skip)) i--;
+    const dest = i >= 0 ? st[i].u : btn.getAttribute("href");
+    if (i >= 0) writeStack(st.slice(0, i + 1));
+    else writeStack(st.filter((x) => x.u !== u));
+    btn.classList.add("launch");
+    document.documentElement.classList.add("nav-back");
+    setTimeout(() => (window.portalNavigate ? window.portalNavigate(dest) : (window.location = dest)), reduceMotion ? 0 : 300);
+  });
 
   // ---------------------------------------------------------------- static preview (GitHub Pages)
   // The read-only copy has no server: stop form submits and server-only links

@@ -1265,7 +1265,6 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 .kind-option:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); box-shadow: var(--ring); }
 .kind-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kind-effect { margin: 12px 0 0; color: var(--text-2); min-height: 1.4em; }
-.kind-effect span { animation: fade-up .25s var(--ease) both; }
 
 /* ======================================================================
    QR scanner (/scan/) and the unit's public card ("receipt")
@@ -1479,3 +1478,96 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 .auth-scan-link small { color: var(--muted); font-size: .8rem; }
 .auth-scan-link > svg:last-child { color: var(--muted); transition: translate .25s var(--snap); }
 .auth-scan-link:hover > svg:last-child { translate: 3px 0; color: var(--accent); }
+
+/* ======================================================================
+   Back button
+   Rest: the three BITS dots in a ring. Hover: the dots fold into an arrow
+   (yellow and red become its head, blue its shaft) and the arrow tugs left.
+   Click: the arrow launches out to the left trailing three colour streaks,
+   the ring rewinds a full turn, the letters lean back, and the page slides
+   off to the right while the previous one comes in from the left.
+   ====================================================================== */
+.back-btn { --bk: 32px; display: inline-flex; align-items: center; gap: 10px; margin: -4px 0 12px -4px; padding: 4px 14px 4px 4px;
+  border-radius: 999px; color: var(--text-2); font-weight: 600; font-size: .88rem; position: relative; isolation: isolate;
+  transition: color .25s, background-color .25s, box-shadow .25s; }
+.back-btn:hover { text-decoration: none; color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.back-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.bk-icon { position: relative; width: var(--bk); height: var(--bk); flex: none; border-radius: 50%; background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line); transition: box-shadow .3s, scale .3s var(--snap); }
+.back-btn:hover .bk-icon { box-shadow: 0 0 0 1px transparent; }
+/* tri-colour ring, drawn as a conic gradient masked to a thin circle */
+.bk-ring { position: absolute; inset: -1.5px; border-radius: 50%; opacity: 0;
+  background: conic-gradient(from 0deg, var(--bits-yellow) 0 120deg, var(--bits-blue) 120deg 240deg, var(--bits-red) 240deg 360deg);
+  -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 2px), #000 calc(100% - 1.5px));
+          mask: radial-gradient(farthest-side, #0000 calc(100% - 2px), #000 calc(100% - 1.5px));
+  transition: opacity .3s, rotate .6s var(--ease); }
+.back-btn:hover .bk-ring { opacity: 1; rotate: -40deg; }
+
+/* The glyph: three dots (rest) that become an arrow (hover). 32px box, centre 16. */
+.bk-glyph { position: absolute; inset: 0; isolation: isolate; }
+.bk-glyph i { position: absolute; display: block; width: 5px; height: 5px; top: 13.5px; border-radius: 3px; transform-origin: 1.5px 50%;
+  transition: left .28s var(--ease), top .28s var(--ease), width .28s var(--ease), height .28s var(--ease), rotate .3s var(--snap), translate .3s; }
+.bk-y { left: 7.5px; background: var(--bits-yellow); }
+.bk-b { left: 13.5px; background: var(--bits-blue); z-index: -1; }
+.bk-r { left: 19.5px; background: var(--bits-red); }
+.back-btn:hover .bk-glyph i, .back-btn:focus-visible .bk-glyph i, .back-btn.launch .bk-glyph i { height: 3px; top: 14.5px; }
+.back-btn:hover .bk-b, .back-btn:focus-visible .bk-b, .back-btn.launch .bk-b { left: 8.5px; width: 15.5px; transition-delay: 0s, 0s, .05s, 0s, 0s, 0s; }
+.back-btn:hover .bk-y, .back-btn:focus-visible .bk-y, .back-btn.launch .bk-y { left: 8.5px; width: 9.5px; rotate: -45deg; transition-delay: .06s; }
+.back-btn:hover .bk-r, .back-btn:focus-visible .bk-r, .back-btn.launch .bk-r { left: 8.5px; width: 9.5px; rotate: 45deg; transition-delay: .06s; }
+.back-btn:hover .bk-glyph { animation: bk-tug 1.1s var(--ease) .35s infinite; }
+@keyframes bk-tug { 0%, 100% { translate: 0 0; } 40% { translate: -3px 0; } }
+
+/* Label: letters slide right on hover, lean back on launch */
+.bk-label { display: inline-flex; }
+.bk-label span { display: inline-block; transition: translate .3s var(--snap), skew .3s; transition-delay: calc(var(--c) * 25ms); }
+.back-btn:hover .bk-label span { translate: 2px 0; }
+
+/* Launch */
+.bk-trails { position: absolute; inset: 0; pointer-events: none; }
+.bk-trails i { position: absolute; right: 50%; height: 2.6px; width: 0; border-radius: 3px; opacity: 0; }
+.bk-trails i:nth-child(1) { top: 10px; background: linear-gradient(to left, transparent, var(--bits-yellow)); }
+.bk-trails i:nth-child(2) { top: 14.7px; background: linear-gradient(to left, transparent, var(--bits-blue)); }
+.bk-trails i:nth-child(3) { top: 19.5px; background: linear-gradient(to left, transparent, var(--bits-red)); }
+.back-btn.launch .bk-glyph { animation: bk-launch .42s cubic-bezier(.5, -0.4, .7, .2) both; }
+@keyframes bk-launch { 0% { translate: 0 0; } 30% { translate: 4px 0; } 100% { translate: -34px 0; opacity: 0; } }
+.back-btn.launch .bk-trails i { animation: bk-trail .42s ease-out both; }
+.back-btn.launch .bk-trails i:nth-child(2) { animation-delay: .03s; }
+.back-btn.launch .bk-trails i:nth-child(3) { animation-delay: .06s; }
+@keyframes bk-trail { 0%, 30% { width: 0; opacity: 0; translate: 0 0; } 60% { width: 26px; opacity: 1; } 100% { width: 10px; opacity: 0; translate: -30px 0; } }
+.back-btn.launch .bk-ring { opacity: 1; rotate: -400deg; transition: rotate .55s cubic-bezier(.3, 0, .2, 1), opacity .2s; }
+.back-btn.launch .bk-icon { scale: .9; }
+.back-btn.launch .bk-label span { translate: -3px 0; skew: 12deg 0; transition-delay: calc((3 - var(--c)) * 25ms); }
+
+/* Going back: the page leaves to the right, the previous one arrives from the left,
+   and the loading bar fills right to left. */
+.nav-back::view-transition-old(root) { animation: page-back-out .22s cubic-bezier(.4, 0, 1, 1) both; }
+.nav-back::view-transition-new(root) { animation: page-back-in .38s .06s var(--ease) both; }
+@keyframes page-back-out { to { opacity: 0; transform: translateX(48px) skewX(-2deg); filter: blur(1.5px); } }
+@keyframes page-back-in { from { opacity: 0; transform: translateX(-40px); } }
+.nav-back .nav-progress { transform-origin: right; background: linear-gradient(270deg, var(--bits-yellow) 0 33.33%, var(--bits-blue) 33.33% 66.66%, var(--bits-red) 66.66% 100%); }
+@supports not (view-transition-name: none) { .nav-back #content { animation: page-back-in .34s var(--ease) both; } }
+
+/* ======================================================================
+   Gliders: a highlight that slides between radio "tabs"
+   ====================================================================== */
+[data-glider] { position: relative; }
+.glider { position: absolute; pointer-events: none; opacity: 0; border-radius: 9px;
+  transition: left .42s var(--snap), top .42s var(--snap), width .42s var(--snap), height .42s var(--snap), opacity .2s; }
+.glider.moving { animation: glide-squash .42s var(--ease); }
+@keyframes glide-squash { 35% { scale: 1.04 .9; } }
+/* Purchase / existing: a raised card under the labels */
+.kind-switch > .glider { z-index: 0; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 3px 10px -2px rgba(0, 0, 0, .12); }
+.kind-switch label { position: relative; z-index: 1; transition: color .25s; }
+.kind-switch[data-glider] label:has(input:checked) { background: transparent; box-shadow: none; }
+/* Event kinds: a tinted, outlined lens over the chosen tile */
+.kind-grid > .glider { z-index: 2; border-radius: var(--r-lg); border: 1.5px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: var(--ring); }
+.kind-grid[data-glider] .kind-option:has(input:checked) { background: var(--surface); border-color: var(--line); box-shadow: none; color: var(--accent-text); }
+/* What changes with the choice slides in from the side the highlight moved */
+form[style*="--dir"] .glide-in { animation: glide-in .36s var(--ease) both; }
+.glide-swap { animation: glide-in .36s var(--ease) both; }
+@keyframes glide-in { from { opacity: 0; translate: calc(var(--dir, 1) * 22px) 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .glider { transition: none; }
+  .back-btn.launch .bk-glyph, .back-btn.launch .bk-trails i { animation: none; }
+}

@@ -2,6 +2,7 @@
 {% load portal_tags %}
 {% block title %}{{ purchase.reference }}{% endblock %}
 {% block content %}
+{% url 'purchases:list' as back_to %}{% include "partials/back.html" with to=back_to %}
 <div class="page-head">
   <div>
     <div class="eyebrow">{% if purchase.is_existing %}Existing asset record{% else %}Invoice{% endif %}</div>

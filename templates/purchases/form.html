@@ -3,12 +3,13 @@
 {% block title %}{% if mode == "create" %}New purchase{% elif mode == "edit" %}Edit {{ purchase.reference }}{% else %}Add items{% endif %}{% endblock %}
 
 {% block content %}
+{% if purchase %}{% url 'purchases:detail' purchase.pk as back_to %}{% else %}{% url 'purchases:list' as back_to %}{% endif %}{% include "partials/back.html" with to=back_to skip=1 %}
 <div class="page-head">
   <div>
     {% if mode == "create" %}
       <div class="eyebrow">New record</div>
-      <h1 x-data x-text="$store.kind === 'EXISTING' ? 'Record existing equipment' : 'Record an invoice'">Record an invoice</h1>
-      <p x-data x-text="$store.kind === 'EXISTING' ? 'For equipment already in the department. Add each item and its units.' : 'Enter the invoice details once, then add every item on it.'">Enter the invoice details once, then add every item on it.</p>
+      <h1 data-glide-swap x-data x-text="$store.kind === 'EXISTING' ? 'Record existing equipment' : 'Record an invoice'">Record an invoice</h1>
+      <p data-glide-swap x-data x-text="$store.kind === 'EXISTING' ? 'For equipment already in the department. Add each item and its units.' : 'Enter the invoice details once, then add every item on it.'">Enter the invoice details once, then add every item on it.</p>
     {% elif mode == "edit" %}
       <div class="eyebrow">Edit {% if purchase.is_existing %}record{% else %}invoice{% endif %}</div><h1>{{ purchase.reference }}</h1>
       <p>{{ purchase.vendor|default:"No vendor recorded" }}{% if purchase.purchase_date %} · {{ purchase.purchase_date|date:"d M Y" }}{% endif %}</p>
@@ -38,9 +39,9 @@
   {% if form %}
   {# ---------------- Invoice details ---------------- #}
   <section class="card">
-    <div class="card-head"><div><h2 x-text="kind === 'EXISTING' ? 'Existing asset' : 'Invoice'">Invoice</h2>
+    <div class="card-head"><div data-glide-swap><h2 x-text="kind === 'EXISTING' ? 'Existing asset' : 'Invoice'">Invoice</h2>
       <p x-text="kind === 'EXISTING' ? 'Equipment already in the department. Fill in whatever is known; bill details are optional.' : 'Details printed on the bill.'">Details printed on the bill.</p></div></div>
-    <div class="kind-switch" role="radiogroup" aria-label="Record type">
+    <div class="kind-switch" data-glider role="radiogroup" aria-label="Record type">
       {% for radio in form.kind %}
       <label>{{ radio.tag }}<span>{{ radio.choice_label }}</span>
         <small>{% if radio.data.value == "PURCHASE" %}With invoice / bill{% else %}Bought earlier, no bill on file{% endif %}</small></label>

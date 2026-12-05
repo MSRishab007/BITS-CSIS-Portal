@@ -10,6 +10,11 @@
  */
 (function () {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Low-powered machines (2 cores or 2 GB) skip the page-level cross-fade
+  // snapshot, which is the heaviest effect; everything else stays.
+  const lowPower = (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2;
+  if (lowPower) document.documentElement.classList.add("low-power");
+  document.addEventListener("htmx:load", () => { if (lowPower && window.htmx) htmx.config.globalViewTransitions = false; }, { once: true });
 
   // Two harmless rejections happen when a page swap interrupts an animation:
   //  - Alpine: a closing x-transition was cut short ({isFromCancelledTransition})
@@ -56,17 +61,28 @@
     if (reduceMotion || !finePointer || el.dataset.tiltBound) return;
     el.dataset.tiltBound = "1";
     const max = parseFloat(el.dataset.tilt || "7");
+    // Measure once when the pointer comes in and update at most once a frame,
+    // so moving the mouse never forces extra layout work.
+    let rect = null, frame = 0, px = 0, py = 0;
+    el.addEventListener("pointerenter", () => { rect = el.getBoundingClientRect(); });
     el.addEventListener("pointermove", (e) => {
-      const r = el.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      // The edge under the cursor is pushed away from you, like pressing a card.
-      el.style.setProperty("--ry", `${(x - 0.5) * -max * 2}deg`);
-      el.style.setProperty("--rx", `${(y - 0.5) * max * 2}deg`);
-      el.style.setProperty("--gx", `${x * 100}%`);
-      el.style.setProperty("--gy", `${y * 100}%`);
-      el.classList.add("is-tilting");
-    });
+      px = e.clientX; py = e.clientY;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const r = rect || (rect = el.getBoundingClientRect());
+        const x = (px - r.left) / r.width, y = (py - r.top) / r.height;
+        // The edge under the cursor is pushed away from you, like pressing a card.
+        el.style.setProperty("--ry", `${(x - 0.5) * -max * 2}deg`);
+        el.style.setProperty("--rx", `${(y - 0.5) * max * 2}deg`);
+        el.style.setProperty("--gx", `${x * 100}%`);
+        el.style.setProperty("--gy", `${y * 100}%`);
+        el.classList.add("is-tilting");
+      });
+    }, { passive: true });
+    window.addEventListener("scroll", () => { rect = null; }, { passive: true });
     el.addEventListener("pointerleave", () => {
+      cancelAnimationFrame(frame); frame = 0; rect = null;
       el.classList.remove("is-tilting");
       el.style.setProperty("--rx", "0deg");
       el.style.setProperty("--ry", "0deg");
@@ -192,9 +208,10 @@
   function bindReveal(root) {
     if (!revealIO || root.classList?.contains("is-morph")) return;
     const fold = window.innerHeight;
-    root.querySelectorAll(".content > .card, .content > section.card, .viz-grid > .card, .help-sec").forEach((card) => {
-      if (card.getBoundingClientRect().top > fold) { card.classList.add("reveal-on-scroll"); revealIO.observe(card); }
-    });
+    // Read every position first, then change classes: one layout pass, not one per card.
+    const cards = [...root.querySelectorAll(".content > .card, .content > section.card, .viz-grid > .card, .help-sec")];
+    const below = cards.filter((card) => card.getBoundingClientRect().top > fold);
+    below.forEach((card) => { card.classList.add("reveal-on-scroll"); revealIO.observe(card); });
   }
   function popActiveIcon() {
     if (reduceMotion) return;
@@ -297,6 +314,52 @@
       }));
     };
   };
+
+  // ---------------------------------------------------------------- live search
+  // Highlight the searched words in the result rows (invoice, vendor, faculty,
+  // what-matched note), dim the old results while new ones load, and let "/"
+  // jump to the search box from anywhere on the page.
+  function highlightResults(root) {
+    const res = (root || document).querySelector?.("#results") || document.getElementById("results");
+    if (!res) return;
+    const words = (res.dataset.q || "").trim().split(/\s+/).filter((w) => w.length > 0).slice(0, 6);
+    if (!words.length) return;
+    const re = new RegExp("(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+    res.querySelectorAll("[data-hl], .match-hint span").forEach((cell) => {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) if (walker.currentNode.nodeValue.trim() && !walker.currentNode.parentElement.closest("mark, .badge")) nodes.push(walker.currentNode);
+      nodes.forEach((n) => {
+        if (!re.test(n.nodeValue)) return;
+        re.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        n.nodeValue.split(re).forEach((part, i) => {
+          if (!part) return;
+          if (i % 2) { const m = document.createElement("mark"); m.className = "hl"; m.textContent = part; frag.appendChild(m); }
+          else frag.appendChild(document.createTextNode(part));
+        });
+        n.replaceWith(frag);
+      });
+    });
+  }
+  document.addEventListener("DOMContentLoaded", () => highlightResults());
+  window.addEventListener("navigated", () => highlightResults());
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    if (e.detail.elt.matches?.("form.is-live")) document.getElementById("results")?.classList.add("is-loading");
+  });
+  document.addEventListener("htmx:afterSettle", (e) => {
+    if (e.detail.elt?.matches?.("form.is-live") || e.detail.target?.id === "results") {
+      highlightResults();
+      init(document.getElementById("results") || document);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest("input, textarea, select, [contenteditable=true]")) return;
+    const q = document.getElementById("q");
+    if (!q) return;
+    e.preventDefault(); q.focus(); q.select();
+  });
 
   // ---------------------------------------------------------------- downloads
   // Links marked data-download fetch the file here instead of leaving it to the
@@ -925,6 +988,19 @@
         });
       },
       close() { this.open = false; this.openId = null; },
+    }));
+
+    // Filter bar: every control applies itself; on the purchase list the search is live.
+    Alpine.data("filterBar", () => ({
+      period: "", q: "", showFilters: false,
+      init() { this.period = this.$root.dataset.period || "all"; this.q = this.$root.dataset.q || ""; },
+      submit() { this.$nextTick(() => this.$root.requestSubmit()); },
+      typing() { /* htmx sends the search after a short pause (hx-trigger) */ },
+      clear() {
+        if (!this.q) { this.$refs.q?.blur(); return; }
+        this.q = ""; this.$refs.q.value = "";
+        this.$root.requestSubmit(); this.$refs.q.focus();
+      },
     }));
 
     // QR scanner (/scan/): live camera or a photo, then the unit's card prints out.

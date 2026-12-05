@@ -1,42 +1,56 @@
-{# Shared filter bar (purchase list + analytics). Expects PurchaseFilter `f` and its form_context. #}
-<form method="get" class="filters filters-bar" x-data="{ period: '{{ f.period }}' }">
+{% comment %}
+Shared filter bar (purchase list + analytics). Expects PurchaseFilter `f` and its form_context.
+Every control applies itself: no Apply button.
+With show_search (purchase list): live search. Typing updates only the results
+(#results) after a short pause, the address bar follows, the invoice count and
+Export link update too, and the page never reloads or loses your cursor.
+{% endcomment %}
+<form method="get" class="filters filters-bar{% if show_search %} is-live{% endif %}" x-data="filterBar" data-period="{{ f.period }}" data-q="{{ f.q }}"
+      {% if show_search %}hx-get="{{ request.path }}" hx-target="#results" hx-select="#results" hx-select-oob="#list-count,#export-link"
+      hx-swap="outerHTML" hx-replace-url="true" hx-sync="this:replace" hx-indicator="#search-field"
+      hx-trigger="submit, input changed delay:260ms from:#q, search from:#q"{% endif %}>
   {% if show_search %}
-  <div class="field"><label for="q">Search</label>
-    <input type="search" id="q" name="q" value="{{ f.q }}" placeholder="Invoice, vendor, item, serial, IP…"></div>
-  {% endif %}
-  {% if hide_period %}
-  <input type="hidden" name="period" :value="period">
-  <div class="field"><label for="f-from">From</label>
-    <input type="date" id="f-from" :name="period === 'custom' ? 'from' : null" value="{{ f.date_from|date:'Y-m-d' }}" @change="period = 'custom'"></div>
-  <div class="field"><label for="f-to">To</label>
-    <input type="date" id="f-to" :name="period === 'custom' ? 'to' : null" value="{{ f.date_to|date:'Y-m-d' }}" @change="period = 'custom'"></div>
-  {% else %}
-  <div class="field"><label for="f-period">Period</label>
-    <select id="f-period" name="period" x-model="period" @change="period !== 'custom' && $el.form.requestSubmit()">
-      {% for v, l in periods %}<option value="{{ v }}" {% if f.period == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
-    </select></div>
-  <div class="field" x-show="period === 'custom'" x-cloak><label for="f-from">From</label>
-    <input type="date" id="f-from" name="from" value="{{ f.date_from|date:'Y-m-d' }}" :disabled="period !== 'custom'"></div>
-  <div class="field" x-show="period === 'custom'" x-cloak><label for="f-to">To</label>
-    <input type="date" id="f-to" name="to" value="{{ f.date_to|date:'Y-m-d' }}" :disabled="period !== 'custom'"></div>
-  {% endif %}
-  {% include "partials/multiselect.html" with name="category" label="Category" all_label="All categories" plural="categories" options=categories chosen=f.category %}
-  {% include "partials/multiselect.html" with name="funding" label="Funding" all_label="All funding" plural="funding sources" options=funding_sources chosen=f.funding %}
-  {% if owners is not None %}
-  <div class="field"><label for="f-owner">Faculty</label>
-    <select id="f-owner" name="owner" onchange="this.form.requestSubmit()"><option value="">Everyone</option>
-      {% for o in owners %}<option value="{{ o.id }}" {% if f.owner == o.id %}selected{% endif %}>{{ o.full_name }}</option>{% endfor %}
-    </select></div>
-  {% endif %}
-  <div class="actions">
-    <button class="btn" type="submit">{% include "partials/icon.html" with name="search" %} Apply</button>
+  <div class="search-field" id="search-field" :class="{ 'has-q': q }">
+    {% include "partials/icon.html" with name="search" %}
+    <input type="search" id="q" name="q" value="{{ f.q }}" x-model="q" x-ref="q" @input="typing()" autocomplete="off" spellcheck="false"
+           placeholder="Search invoices, vendors, items, serial numbers, IPs, people…" aria-label="Search purchases"
+           @keydown.escape.prevent="clear()" @keydown.enter.prevent="$el.form.requestSubmit()">
+    <span class="sf-spin" aria-hidden="true"></span>
+    <button type="button" class="sf-clear" x-show="q" x-cloak @click="clear()" aria-label="Clear search">{% include "partials/icon.html" with name="x" %}</button>
+    <kbd class="sf-key" x-show="!q" title="Press / to search">/</kbd>
   </div>
+  {% endif %}
+  <button type="button" class="btn filters-toggle" @click="showFilters = !showFilters" :aria-expanded="showFilters">
+    {% include "partials/icon.html" with name="settings" %} Filters{% if f.filter_count %} <span class="ms-count">{{ f.filter_count }}</span>{% endif %}
+    <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div class="filter-row" :class="showFilters && 'is-open'">
+    {% if hide_period %}
+    <input type="hidden" name="period" :value="period">
+    <div class="field"><label for="f-from">From</label>
+      <input type="date" id="f-from" :name="period === 'custom' ? 'from' : null" value="{{ f.date_from|date:'Y-m-d' }}" @change="period = 'custom'; submit()"></div>
+    <div class="field"><label for="f-to">To</label>
+      <input type="date" id="f-to" :name="period === 'custom' ? 'to' : null" value="{{ f.date_to|date:'Y-m-d' }}" @change="period = 'custom'; submit()"></div>
+    {% else %}
+    <div class="field"><label for="f-period">Period</label>
+      <select id="f-period" name="period" x-model="period" @change="period !== 'custom' && submit()">
+        {% for v, l in periods %}<option value="{{ v }}" {% if f.period == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select></div>
+    <div class="field f-date" x-show="period === 'custom'" x-cloak x-transition.opacity.duration.200ms><label for="f-from">From</label>
+      <input type="date" id="f-from" name="from" value="{{ f.date_from|date:'Y-m-d' }}" :disabled="period !== 'custom'" @change="submit()"></div>
+    <div class="field f-date" x-show="period === 'custom'" x-cloak x-transition.opacity.duration.200ms><label for="f-to">To</label>
+      <input type="date" id="f-to" name="to" value="{{ f.date_to|date:'Y-m-d' }}" :disabled="period !== 'custom'" @change="submit()"></div>
+    {% endif %}
+    {% include "partials/multiselect.html" with name="category" label="Category" all_label="All categories" plural="categories" options=categories chosen=f.category %}
+    {% include "partials/multiselect.html" with name="funding" label="Funding" all_label="All funding" plural="funding sources" options=funding_sources chosen=f.funding %}
+    {% include "partials/multiselect.html" with name="vendor" label="Vendor" all_label="All vendors" plural="vendors" options=vendors chosen=f.vendor %}
+    {% include "partials/multiselect.html" with name="venue" label="Location" all_label="All locations" plural="locations" options=venues chosen=f.venue %}
+    {% if owners is not None %}
+    <div class="field"><label for="f-owner">Faculty</label>
+      <select id="f-owner" name="owner" @change="submit()"><option value="">Everyone</option>
+        {% for o in owners %}<option value="{{ o.id }}" {% if f.owner == o.id %}selected{% endif %}>{{ o.full_name }}</option>{% endfor %}
+      </select></div>
+    {% endif %}
+  </div>
+  <button type="submit" hidden>Apply</button>
 </form>
-{% if f.chips %}
-<div class="chips">
-  {% for label, value, qs in f.chips %}
-    <a class="chip" href="?{{ qs }}" title="Remove this filter"><span class="muted">{{ label }}:</span> {{ value }} <span class="chip-x" aria-hidden="true">×</span></a>
-  {% endfor %}
-  {% if f.chips|length > 1 %}<a class="chip chip-clear" href="?period=all">Clear all</a>{% endif %}
-</div>
-{% endif %}
+{% if not show_search %}{% include "purchases/_chips.html" %}{% endif %}

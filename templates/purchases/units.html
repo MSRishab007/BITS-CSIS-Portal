@@ -70,7 +70,7 @@
             </td>
             {% endwith %}
             {% endfor %}
-            <td style="text-align:center"><input type="checkbox" name="{{ f.prefix }}-DELETE" x-model="del" style="width:auto;height:auto" title="Remove this unit"
+            <td style="text-align:center"><input type="checkbox" name="{{ f.prefix }}-DELETE" x-model="del" title="Remove this unit"
                 {% if not can_edit %}disabled{% endif %}></td>
           </tr>
         {% endfor %}

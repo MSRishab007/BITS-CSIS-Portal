@@ -209,3 +209,12 @@ class BulkUploadAndDownloadTests(TestCase):
         scanner = css[css.index("QR scanner (/scan/)"):css.index("/* Receipt */")]
         self.assertNotIn(".dropzone", scanner)
         self.assertNotIn(".seg ", scanner)
+
+
+class PremiumLayerTests(TestCase):
+    def test_page_does_not_stretch_past_its_edges(self):
+        from pathlib import Path
+        from django.conf import settings
+        css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+        self.assertIn("html { -webkit-text-size-adjust: 100%; overscroll-behavior: none;", css)
+        self.assertIn("--spring:", css)

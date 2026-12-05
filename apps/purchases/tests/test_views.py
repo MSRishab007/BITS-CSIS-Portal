@@ -332,7 +332,7 @@ class AccessTests(ViewTestBase):
         self.client.force_login(self.f1)
         r = self.client.get(reverse("purchases:list"), {"period": "all", "category": [self.gadgets.pk, servers.pk]})
         self.assertContains(r, "M-1")
-        self.assertContains(r, 'x-data="multiSelect"', count=2)
+        self.assertContains(r, 'x-data="multiSelect"', count=4)  # category, funding, vendor, location
         self.assertContains(r, f'name="category" value="{self.gadgets.pk}" x-model="selected" checked')
         # one chip per category; removing one keeps the other
         self.assertContains(r, 'class="chip"', count=2)
@@ -345,3 +345,65 @@ class AccessTests(ViewTestBase):
         r = self.client.get(reverse("core:home"))
         self.assertContains(r, "H-1")
         self.assertContains(r, "₹1,000.00")
+
+
+class LiveSearchTests(TestCase):
+    """Purchase list: word-by-word search, dash-insensitive codes, what matched,
+    vendor and location filters, and the all-time fallback."""
+
+    def setUp(self):
+        from apps.catalog.models import Venue
+        self.user = User.objects.create_user("search.hod@" + DOMAIN, "x", full_name="Search Hod", role=Role.HOD)
+        self.client.force_login(self.user)
+        self.cat = Category.objects.create(name="Computers")
+        self.typ = ItemType.objects.create(category=self.cat, name="Desktop")
+        self.fund = FundingSource.objects.create(name="Dept")
+        self.lab = Venue.objects.create(name="Lab 6105")
+        self.dell = Vendor.objects.create(name="Dell India")
+        self.hp = Vendor.objects.create(name="HP Store")
+        self.p1 = self._purchase("INV-55901", self.dell, datetime.date(2026, 11, 1))
+        self.p2 = self._purchase("HP/2011/7", self.hp, datetime.date(2011, 1, 1))
+        item = self.p1.items.create(category=self.cat, item_type=self.typ, funding_source=self.fund, item_name="OptiPlex 7010",
+                                    quantity=1, amount=50000, venue=self.lab)
+        item.sync_units()
+        unit = item.units.get(); unit.serial_number = "8DX3LP3"; unit.ip_address = "172.24.16.134"; unit.save()
+
+    def _purchase(self, inv, vendor, date):
+        return Purchase.objects.create(owner=self.user, invoice_number=inv, vendor=vendor, purchase_date=date, bill_amount=1000)
+
+    def rows(self, **params):
+        r = self.client.get(reverse("purchases:list"), {"period": "all", **params})
+        return r, [p.invoice_number for p in r.context["rows"]]
+
+    def test_codes_match_without_dashes(self):
+        self.assertEqual(self.rows(q="inv55901")[1], ["INV-55901"])
+        self.assertEqual(self.rows(q="hp20117")[1], ["HP/2011/7"])
+
+    def test_every_word_must_match(self):
+        self.assertEqual(self.rows(q="dell optiplex")[1], ["INV-55901"])
+        self.assertEqual(self.rows(q="dell hp")[1], [])
+
+    def test_row_says_what_matched(self):
+        r, inv = self.rows(q="8dx3")
+        self.assertEqual(inv, ["INV-55901"])
+        self.assertContains(r, 'class="match-hint"')
+        self.assertContains(r, "8DX3LP3")
+        r, _ = self.rows(q="172.24.16")
+        self.assertContains(r, 'IP <span class="mono">172.24.16.134</span>')
+
+    def test_vendor_and_location_filters(self):
+        self.assertEqual(self.rows(vendor=self.hp.pk)[1], ["HP/2011/7"])
+        r, inv = self.rows(venue=self.lab.pk)
+        self.assertEqual(inv, ["INV-55901"])
+        self.assertContains(r, "Location:")
+
+    def test_empty_period_offers_all_time(self):
+        r = self.client.get(reverse("purchases:list"), {"period": "this_fy", "q": "HP"})
+        self.assertEqual(r.context["elsewhere"], 1)
+        self.assertContains(r, "Search all time")
+
+    def test_live_search_targets_only_the_results(self):
+        r, _ = self.rows()
+        self.assertContains(r, 'hx-target="#results"')
+        self.assertContains(r, 'id="results"')
+        self.assertContains(r, 'id="list-count"')

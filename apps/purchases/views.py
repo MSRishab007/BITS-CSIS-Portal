@@ -21,7 +21,7 @@ from apps.catalog.models import Category, CustomField, FundingSource, Vendor, Ve
 from apps.core.templatetags.portal_tags import inr
 
 from . import bulk, exports
-from .filters import PurchaseFilter
+from .filters import PurchaseFilter, match_hints
 from .forms import ItemFormSet, PurchaseForm
 from .models import Asset, Purchase, PurchaseItem, can_edit_purchase
 
@@ -96,8 +96,19 @@ def purchase_list(request):
           .annotate(item_count=Count("items", distinct=True))
           .order_by("-purchase_date", "-id"))
     page = Paginator(qs, 25).get_page(request.GET.get("page"))
+    rows = list(page.object_list)
+    hints = match_hints(rows, f.q) if f.q else {}
+    for p in rows:
+        p.match_hint = hints.get(p.pk)
+    # Nothing in the chosen period? Say how many match at any time, with a link.
+    elsewhere, elsewhere_qs = 0, ""
+    if not rows and f.is_filtered and (f.date_from or f.date_to):
+        wider = PurchaseFilter(**{**f.__dict__, "period": "all", "date_from": None, "date_to": None, "errors": []})
+        elsewhere = wider.purchases(request.user).count()
+        elsewhere_qs = wider.querystring()
     return render(request, "purchases/list.html", {
-        "page": page, "querystring": f.querystring(), **f.form_context(request.user),
+        "page": page, "rows": rows, "querystring": f.querystring(), **f.form_context(request.user),
+        "elsewhere": elsewhere, "elsewhere_qs": elsewhere_qs,
     })
 
 

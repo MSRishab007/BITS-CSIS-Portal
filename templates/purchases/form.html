@@ -162,7 +162,7 @@
       {% for f in formset %}{% include "purchases/_item_form.html" with f=f %}{% endfor %}
     </div>
     <template x-ref="emptyItem">{% include "purchases/_item_form.html" with f=formset.empty_form %}</template>
-    <button type="button" class="add-row" @click="addRow()">+ Add another item</button>
+    <button type="button" class="add-row" @click="addRow()">{% include "partials/icon.html" with name="plus" %} Add another item</button>
   </section>
 
   <div class="save-bar">

@@ -11,7 +11,9 @@
   <input type="checkbox" name="{{ f.prefix }}-DELETE" x-model="deleted" hidden>
 
   <div class="item-removed" x-show="deleted" x-cloak>
-    <span>Removed: <strong x-text="name || 'item'"></strong>. It won't be saved.</span>
+    <span>{% include "partials/icon.html" with name="trash" %}
+      <template x-if="name"><span>Removed <strong x-text="name"></strong>. It won't be saved.</span></template>
+      <template x-if="!name"><span>Removed an empty item row. It won't be saved.</span></template></span>
     <button type="button" class="btn btn-sm" @click="deleted = false">{% include "partials/icon.html" with name="undo" %} Undo</button>
   </div>
 
@@ -98,7 +100,7 @@
     </div>
 
     <div class="item-toggles">
-      <button type="button" class="btn btn-ghost btn-sm more-toggle" x-show="!wantsSpecs && !specs" @click="specs = true">+ Hardware specification</button>
+      <button type="button" class="btn btn-ghost btn-sm more-toggle" x-show="!wantsSpecs && !specs" @click="specs = true">{% include "partials/icon.html" with name="plus" %} Hardware specification</button>
       <button type="button" class="btn btn-ghost btn-sm more-toggle" @click="more = !more" x-text="more ? 'Hide remarks' : '+ Remarks'"></button>
     </div>
     <div class="grid grid-2 reveal" x-show="more" x-cloak style="margin-top:10px">

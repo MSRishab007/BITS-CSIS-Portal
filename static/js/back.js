@@ -93,6 +93,12 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onPage);
   else onPage();
   window.addEventListener("navigated", onPage);     // htmx page swaps (app.js)
+  // Live search rewrites the address without a page swap: keep the history's
+  // current entry in step, so Back returns to the same search.
+  document.addEventListener("htmx:replacedInHistory", () => {
+    const st = readStack();
+    if (st.length && st[st.length - 1].u.split("?")[0] === location.pathname) { st[st.length - 1].u = here(); writeStack(st); }
+  });
 
   // ---- go
   function go(btn) {

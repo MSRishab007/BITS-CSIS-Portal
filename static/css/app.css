@@ -78,10 +78,16 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* The page is a fixed frame: no rubber-band stretch past its edges (touchpads,
+   phones), no sideways scrolling, no pull-to-refresh tug. Inner scrollers keep
+   their scroll to themselves. */
+html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; overflow-x: clip; }
+body { overscroll-behavior: none; overflow-x: clip; }
+.sidebar, .table-wrap, .unit-grid-wrap, .cmdk-list, .menu, .dialog, .dl-stack { overscroll-behavior: contain; }
 body {
   margin: 0; font-family: var(--font); font-size: 14px; line-height: 1.55; letter-spacing: -.003em;
-  color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; font-feature-settings: "ss01";
+  color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01"; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent;
 }
 a { color: var(--accent-text); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -89,7 +95,7 @@ h1, h2, h3 { line-height: 1.2; margin: 0; letter-spacing: -.025em; }
 h1 { font-size: 1.75rem; font-weight: 650; }
 h2 { font-size: 1.02rem; font-weight: 600; letter-spacing: -.015em; }
 h3 { font-size: .92rem; font-weight: 600; }
-[x-cloak] { display: none !important; }
+[x-cloak], [hidden] { display: none !important; }   /* nothing styled may un-hide a hidden element */
 .muted { color: var(--muted); }
 .small { font-size: .82rem; }
 .mono { font-family: var(--mono); letter-spacing: -.01em; }
@@ -473,11 +479,10 @@ table.table { width: 100%; border-collapse: collapse; font-size: .86rem; }
 
 .filters { display: grid; grid-template-columns: 2fr repeat(5, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
 /* Filter bar: even columns that wrap neatly; search takes two; Apply sits at the end. */
-.filters-bar { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
-.filters-bar .field { min-width: 0; }
-.filters-bar .field:has(input[type=search]) { grid-column: span 2; }
-.filters-bar > .actions { align-self: end; }
-@media (max-width: 520px) { .filters-bar .field:has(input[type=search]) { grid-column: auto; } }
+/* Filter bar: an optional big search box, then one row of filters that wraps evenly. */
+.filters-bar { display: grid; grid-template-columns: minmax(0, 1fr) !important; gap: 14px; }
+.filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; align-items: end; }
+.filter-row .field { min-width: 0; margin: 0; }
 @media (max-width: 1100px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; font-size: .84rem; }
 
@@ -1075,7 +1080,7 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw, .a-line, .a-done) { st
 .help-body { display: grid; gap: 16px; }
 .help-body .card + .card { margin-top: 0; }
 .help-sec { scroll-margin-top: 20px; }
-.help-sec h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 1.05rem; }
+.help-sec h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .help-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-size: .8rem; font-weight: 650;
   background: var(--accent-soft); color: var(--accent-text); }
 .help-sec ul, .help-sec ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text-2); }
@@ -1339,7 +1344,7 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 .scan-panel { display: grid; gap: 16px; padding: 22px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line);
   box-shadow: var(--shadow); animation: pop-in .5s var(--ease) both; }
 .scan-intro { display: flex; gap: 14px; align-items: center; }
-.scan-intro h1 { font-size: 1.35rem; margin: 0; }
+.scan-intro h1 { margin: 0; }
 .scan-intro p { margin: 2px 0 0; }
 .scan-badge { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; color: var(--accent);
   background: var(--accent-soft); position: relative; overflow: hidden; }
@@ -1654,3 +1659,200 @@ form[style*="--dir"] .glide-in { animation: glide-in .36s var(--ease) both; }
 /* Chart card turning over to its table (window.flipCard) */
 .card.flipping { overflow: hidden; backface-visibility: hidden; will-change: transform; z-index: 2; }
 .card.flipping .viz-tip { display: none; }
+
+/* ======================================================================
+   Premium layer
+   One motion language for the whole portal, applied on top of the rules
+   above: a real spring for things that move into place, crisp presses,
+   calm reveals. Everything animates transform / opacity only (compositor
+   work, smooth even on modest PCs) and everything stops for reduced motion.
+   ====================================================================== */
+:root {
+  /* A damped spring (≈4% overshoot, settles quickly). Browsers without linear() keep --snap. */
+  --spring: var(--snap);
+  --dur-quick: .16s; --dur: .28s; --dur-slow: .5s;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, .06 2.4%, .23 5.3%, .48 9.3%, .74 14%, .92 19.4%, 1.02 25.5%, 1.045 31.5%, 1.04 38%, 1.015 47%, 1 60%, .998 72%, 1); }
+}
+
+/* Things that glide into place ride the spring */
+.nav-indicator { transition: transform .5s var(--spring), height .3s var(--ease), opacity .2s; }
+.segmented .thumb { transition: transform .5s var(--spring), width .5s var(--spring); }
+.glider { transition: left .5s var(--spring), top .5s var(--spring), width .5s var(--spring), height .5s var(--spring), opacity .2s; }
+.scan-seg-pill { transition: translate .5s var(--spring); }
+.tt-knob, .theme-toggle { transition-timing-function: var(--spring); }
+
+/* Buttons: lift on hover, press in quickly, spring back on release */
+.btn { transition: transform .4s var(--spring), background .15s, border-color .15s, box-shadow .25s var(--ease), color .15s; }
+.btn:not(:disabled):active { transform: scale(.96); transition: transform .08s ease-out, box-shadow .08s; box-shadow: none; }
+.btn:disabled { cursor: not-allowed; filter: saturate(.6); }
+.btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.menu-item, .qa, .attention-item, .kind-option, .demo-login { transition: transform .4s var(--spring), background .15s, border-color .15s, color .15s, box-shadow .2s; }
+:is(.menu-item, .qa, .attention-item, .kind-option, .demo-login):active { transform: scale(.98); transition-duration: .08s; }
+
+/* Text links: the underline fades in instead of snapping */
+a { text-decoration-line: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 1px;
+  transition: text-decoration-color .2s, color .15s; }
+a:hover { text-decoration-color: currentColor; }
+:is(.btn, .nav-link, .menu-item, .qa, .attention-item, .back-btn, .brand, .public-brand, .cmdk-item, .auth-scan-link, .row-link, .unit-num, .demo-login) { text-decoration: none !important; }
+
+/* Form fields: accent caret, calmer placeholder on focus, hover hint */
+input, textarea, select { caret-color: var(--accent); }
+:is(.field input, .field select, .field textarea, .input):not(:focus):not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--line-strong)); }
+:is(.field input, .field textarea, .input):focus::placeholder { opacity: .45; transition: opacity .2s; }
+:is(.field input, .field select, .field textarea, .input) { transition: border-color .15s, box-shadow .2s var(--ease), background .15s; }
+
+/* Checkboxes: drawn boxes whose tick is written in */
+/* A checkbox and its words: same gap and centre line everywhere */
+label:has(> input[type=checkbox]:not([hidden])), .check { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; line-height: 1.35; }
+input[type=checkbox]:not(.native) { appearance: none; -webkit-appearance: none; flex: none; width: 17px !important; height: 17px !important; margin: 0;
+  border-radius: 5px; border: 1.5px solid var(--line-strong); background: var(--surface) center / 12px 12px no-repeat; cursor: pointer;
+  display: inline-grid; place-content: center; vertical-align: middle; transition: background-color .18s, border-color .18s, transform .35s var(--spring); }
+input[type=checkbox]:not(.native)::after { content: ""; width: 9px; height: 5px; margin-top: -2px; border: solid var(--accent-ink); border-width: 0 0 2px 2px;
+  rotate: -45deg; scale: 0; transition: scale .3s var(--spring); }
+input[type=checkbox]:not(.native):checked { background-color: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:not(.native):checked::after { scale: 1; }
+input[type=checkbox]:not(.native):active { transform: scale(.88); transition-duration: .08s; }
+input[type=checkbox]:not(.native):hover:not(:disabled) { border-color: var(--accent); }
+input[type=checkbox]:not(.native):focus-visible { outline: none; box-shadow: var(--ring); }
+input[type=checkbox]:not(.native):disabled { opacity: .5; cursor: not-allowed; }
+
+/* Tables: the hovered row gets an accent edge; figures line up */
+.table td, .unit-grid td { font-variant-numeric: tabular-nums; }
+.table tbody tr:has(a.row-link) td:first-child { box-shadow: inset 0 0 0 transparent; transition: box-shadow .25s var(--ease), background .15s; }
+.table tbody tr:has(a.row-link):hover td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Page titles rise in as each page arrives (not on same-page filter updates) */
+.page-head .eyebrow { animation: head-in .5s var(--ease) both; }
+.page-head h1 { animation: title-in .65s var(--ease) .04s both; }
+.page-head h1 + p, .page-head p { animation: head-in .55s var(--ease) .12s both; }
+.page-head > .actions { animation: head-in .55s var(--ease) .16s both; }
+@keyframes title-in { from { opacity: 0; translate: 0 14px; clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -20% 0); } }
+@keyframes head-in { from { opacity: 0; translate: 0 8px; } }
+#content.is-morph .page-head * { animation: none !important; }
+
+/* Menus open from their button with a spring, items follow one by one */
+.menu { transform-origin: top right; }
+.menu .menu-item { animation: head-in .3s var(--ease) both; }
+.menu .menu-item:nth-child(2) { animation-delay: .03s; } .menu .menu-item:nth-child(3) { animation-delay: .06s; }
+.menu .menu-item:nth-child(4) { animation-delay: .09s; } .menu .menu-item:nth-child(n+5) { animation-delay: .12s; }
+.t-pop-from { opacity: 0; transform: scale(.94) translateY(-4px); }
+.t-enter { transition: opacity .2s ease-out, transform .45s var(--spring) !important; }
+.t-leave { transition: opacity .14s ease-in, transform .14s ease-in !important; }
+
+/* Toasts and the download card arrive on the spring */
+.dl-card { animation: dl-in .55s var(--spring) both; }
+
+/* Scrollbars: thin and quiet, darker while hovered */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 70%, transparent); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Sign-in page: two soft BITS-coloured lights drift slowly behind the card */
+.auth::after { content: ""; position: absolute; inset: -20%; z-index: 0; pointer-events: none;
+  background: radial-gradient(30% 35% at 30% 30%, color-mix(in srgb, var(--bits-blue) 28%, transparent), transparent 70%),
+              radial-gradient(28% 32% at 72% 70%, color-mix(in srgb, var(--bits-yellow) 26%, transparent), transparent 70%),
+              radial-gradient(18% 22% at 80% 20%, color-mix(in srgb, var(--bits-red) 12%, transparent), transparent 70%);
+  animation: aura 26s ease-in-out infinite alternate; will-change: transform; }
+.auth > * { position: relative; z-index: 1; }
+.auth > .theme-toggle-corner { position: absolute; z-index: 2; }
+@keyframes aura { 0% { transform: translate(-3%, -2%) rotate(0deg) scale(1); } 50% { transform: translate(3%, 2%) rotate(8deg) scale(1.06); }
+  100% { transform: translate(-2%, 3%) rotate(-6deg) scale(1.02); } }
+
+/* Smooth jumps to anchors on the same page (Help contents) */
+@media (prefers-reduced-motion: no-preference) { html:focus-within { scroll-behavior: smooth; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-head *, .menu .menu-item, .auth::after { animation: none !important; }
+}
+
+/* Depth: cards sit on a soft, layered shadow (light mode); the sign-in card
+   floats a little higher. Dark mode keeps hairline borders, which read better. */
+:root { --shadow-card: 0 1px 2px rgba(16, 16, 64, .04), 0 6px 20px -12px rgba(16, 16, 64, .12); }
+:root[data-theme="dark"] { --shadow-card: 0 1px 0 rgba(255, 255, 255, .03) inset; }
+.card { box-shadow: var(--shadow-card); }
+.auth-card { box-shadow: 0 1px 2px rgba(16, 16, 64, .05), 0 30px 70px -34px rgba(16, 16, 64, .35); }
+:root[data-theme="dark"] .auth-card { box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .04); }
+/* A faint BITS-blue light at the top of the work area */
+.main { background: radial-gradient(900px 300px at 85% -60px, color-mix(in srgb, var(--bits-blue) 9%, transparent), transparent 70%) no-repeat; }
+
+/* Item rows: removing folds the row into a slim note; Undo opens it again */
+.item-removed > span { display: inline-flex; align-items: center; gap: 10px; }
+.item-removed > span > svg { width: 16px; height: 16px; color: var(--error); opacity: .8; }
+.item-removed { animation: fold-in .35s var(--ease) both; background: color-mix(in srgb, var(--error) 3%, transparent); }
+.item-wrap .item-row { animation: unfold .45s var(--spring) both; }
+@keyframes fold-in { from { opacity: 0; transform: scaleY(.6); } }
+@keyframes unfold { from { opacity: 0; transform: translateY(-6px) scale(.99); } }
+@media (prefers-reduced-motion: reduce) { .item-removed, .item-wrap .item-row { animation: none; } }
+.add-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.add-row svg { width: 16px; height: 16px; transition: transform .4s var(--spring); }
+.add-row:hover svg { transform: rotate(90deg); }
+/* Column headings follow their figures (numbers are right-aligned) */
+.table th.right, .table th.num { text-align: right; }
+
+/* ======================================================================
+   Live search box (purchase list)
+   ====================================================================== */
+.search-field { position: relative; display: flex; align-items: center; }
+.search-field > svg { position: absolute; left: 15px; width: 18px; height: 18px; color: var(--muted); pointer-events: none;
+  transition: color .2s, transform .4s var(--spring); }
+.search-field input { width: 100%; height: 48px; padding: 0 84px 0 46px; font: inherit; font-size: .98rem; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; outline: none;
+  transition: background .2s, border-color .2s, box-shadow .25s var(--ease); }
+.search-field input::placeholder { color: var(--muted); }
+.search-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.search-field input:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--line-strong)); }
+.search-field input:focus { background: var(--surface); border-color: var(--accent); box-shadow: var(--ring), 0 8px 24px -14px color-mix(in srgb, var(--accent) 60%, transparent); }
+.search-field:focus-within > svg { color: var(--accent); transform: scale(1.08); }
+.sf-key { position: absolute; right: 12px; min-width: 24px; height: 24px; display: grid; place-items: center; padding: 0 6px; font: 600 .78rem var(--mono);
+  color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; pointer-events: none;
+  transition: opacity .2s; }
+.search-field:focus-within .sf-key { opacity: 0; }
+.sf-clear { position: absolute; right: 8px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; cursor: pointer;
+  color: var(--muted); background: transparent; animation: sf-pop .3s var(--spring); transition: background .15s, color .15s; }
+.sf-clear:hover { background: var(--surface-3); color: var(--text); }
+.sf-clear svg { width: 16px; height: 16px; }
+/* Spinner shown while a search is on its way (htmx adds .htmx-request) */
+.sf-spin { position: absolute; right: 46px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line);
+  border-top-color: var(--accent); opacity: 0; transition: opacity .15s; animation: spin .7s linear infinite; pointer-events: none; }
+.search-field.htmx-request .sf-spin { opacity: 1; transition-delay: .12s; }
+.search-field:not(.has-q) .sf-spin { right: 46px; }
+
+/* Results: dim gently while new ones load (only if it takes a moment) */
+.results { transition: opacity .2s; }
+.results.is-loading { opacity: .5; transition-delay: .15s; }
+.results > .table-wrap:first-child { margin-top: -22px; }
+.results > .chips { margin: -4px 0 16px; }
+mark.hl { background: color-mix(in srgb, var(--bits-yellow) 38%, transparent); color: inherit; border-radius: 3px; padding: 0 1px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bits-yellow) 30%, transparent); }
+.match-hint { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 8px 2px 6px; border-radius: 999px; font-size: .74rem;
+  color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); }
+.match-hint svg { width: 12px; height: 12px; color: var(--muted); }
+.match-hint span { color: var(--text); }
+.f-date input { width: 100%; }
+/* Phones: filters fold away behind a "Filters" button (with a count) under the search box */
+.filters-toggle { display: none; }
+@media (max-width: 600px) {
+  .search-field input { height: 46px; font-size: 16px; }   /* 16px: phones don't zoom in on focus */
+  .sf-key { display: none; }
+  .filters-toggle { display: inline-flex; justify-self: start; }
+  .filters-toggle .ms-caret { width: 14px; height: 14px; transition: transform .3s var(--spring); }
+  .filters-toggle[aria-expanded="true"] .ms-caret { transform: rotate(180deg); }
+  .filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-row:not(.is-open) { display: none; }
+  .filter-row.is-open { animation: head-in .3s var(--ease) both; }
+}
+@keyframes sf-pop { from { opacity: 0; transform: scale(.6); } }
+
+/* Every single-choice dropdown gets the same chevron as the filter pickers,
+   and long choices end in an ellipsis instead of being cut. */
+:is(.field, .unit-grid) select:not([multiple]), select.input {
+  appearance: none; -webkit-appearance: none; padding-right: 32px !important; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 16px; cursor: pointer; }
+:root[data-theme="dark"] :is(.field, .unit-grid) select:not([multiple]), :root[data-theme="dark"] select.input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b909a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.unit-grid select:not([multiple]) { padding-right: 26px !important; background-position: right 6px center; background-size: 14px; }

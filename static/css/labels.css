@@ -66,3 +66,4 @@ body.plain .label { border-radius: 0; outline: .2mm dashed #9aa1ac; }
   .toolbar { flex-wrap: wrap; }
 }
 .toolbar .back-btn { margin: 0; }
+html, body { overscroll-behavior: none; }

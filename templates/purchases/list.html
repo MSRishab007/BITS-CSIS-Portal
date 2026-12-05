@@ -6,10 +6,10 @@
   <div>
     <div class="eyebrow">{% if user.can_view_all_records %}Department{% else %}Your records{% endif %}</div>
     <h1>{% if user.can_view_all_records %}All purchases{% else %}My purchases{% endif %}</h1>
-    <p>{{ page.paginator.count }} invoice{{ page.paginator.count|pluralize }}{% if f.is_filtered %} match your filters{% endif %}.</p>
+    <p id="list-count">{{ page.paginator.count }} invoice{{ page.paginator.count|pluralize }}{% if f.is_filtered %} match{% if page.paginator.count == 1 %}es{% endif %} your filters{% endif %}.</p>
   </div>
   <div class="actions">
-    <a class="btn" hx-boost="false" data-download="Purchases export" href="{% url 'purchases:export' %}?{{ querystring }}" title="Download what's shown as Excel">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
+    <a class="btn" id="export-link" hx-boost="false" data-download="Purchases export" href="{% url 'purchases:export' %}?{{ querystring }}" title="Download what's shown as Excel">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
     <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New purchase</a></div>
 </div>
 
@@ -18,24 +18,27 @@
 </section>
 
 <section class="card" x-data="peek">
-  {% if page.object_list %}
-  <div class="table-wrap" style="margin-top:-22px">
+<div id="results" class="results" data-q="{{ f.q }}">
+  {% include "purchases/_chips.html" %}
+  {% if rows %}
+  <div class="table-wrap">
     <table class="table">
       <thead><tr>
         <th>Date</th><th>Invoice</th><th>Vendor</th>{% if user.can_view_all_records %}<th>Faculty</th>{% endif %}
         <th class="right">Items</th><th class="right">Bill amount</th><th></th>
       </tr></thead>
       <tbody class="stagger">
-      {% for p in page.object_list %}
+      {% for p in rows %}
         <tr style="--i: {{ forloop.counter0 }}" class="clickable" :class="openId === {{ p.pk }} && 'is-open'"
             @click="if (!$event.target.closest('a')) show({{ p.pk }}, '{% url 'purchases:peek' p.pk %}')">
           <td class="nowrap muted">{{ p.purchase_date|date:"d M Y"|default:"—" }}</td>
-          <td>{% if p.is_existing and not p.invoice_number %}<a class="row-link" href="{% url 'purchases:detail' p.pk %}">Existing asset</a>
+          <td data-hl>{% if p.is_existing and not p.invoice_number %}<a class="row-link" href="{% url 'purchases:detail' p.pk %}">Existing asset</a>
             {% else %}<a class="row-link mono" href="{% url 'purchases:detail' p.pk %}">{{ p.invoice_number }}</a>{% endif %}
             {% if p.is_existing %}<span class="badge">No bill</span>{% endif %}
-            {% if p.order_number %}<div class="small muted">PO {{ p.order_number }}</div>{% endif %}</td>
-          <td>{{ p.vendor|default:"—" }}</td>
-          {% if user.can_view_all_records %}<td>{{ p.owner.full_name }}</td>{% endif %}
+            {% if p.order_number %}<div class="small muted">PO {{ p.order_number }}</div>{% endif %}
+            {% if p.match_hint %}<div class="match-hint">{% include "partials/icon.html" with name="search" %} {{ p.match_hint.0 }} <span{% if p.match_hint.0 != "item" %} class="mono"{% endif %}>{{ p.match_hint.1 }}</span></div>{% endif %}</td>
+          <td data-hl>{{ p.vendor|default:"—" }}</td>
+          {% if user.can_view_all_records %}<td data-hl>{{ p.owner.full_name }}</td>{% endif %}
           <td class="right">{{ p.item_count }}</td>
           <td class="right nowrap">{{ p.bill_amount|rupees }}</td>
           <td class="right">{% if p.bill_file %}<a href="{% url 'purchases:bill' p.pk %}" target="_blank" title="View bill" class="badge badge-accent">Bill</a>{% endif %}</td>
@@ -55,12 +58,21 @@
   {% endif %}
   {% else %}
   <div class="empty">
-    <div class="empty-icon">{% include "partials/icon.html" with name="receipt" %}</div>
-    <h2>{% if f.is_filtered %}No invoices match{% else %}No purchases yet{% endif %}</h2>
-    <p>{% if f.is_filtered %}Try different filters.{% else %}Record your first invoice and its items. It takes about a minute.{% endif %}</p>
-    <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New purchase</a>
+    <div class="empty-icon">{% include "partials/icon.html" with name="search" %}</div>
+    <h2>{% if f.q %}Nothing matches “{{ f.q }}”{% elif f.is_filtered %}No invoices match{% else %}No purchases yet{% endif %}</h2>
+    {% if elsewhere %}
+      <p>{{ elsewhere }} invoice{{ elsewhere|pluralize }} match{% if elsewhere == 1 %}es{% endif %} outside the chosen period.</p>
+      <a class="btn btn-primary" href="?{{ elsewhere_qs }}">{% include "partials/icon.html" with name="clock" %} Search all time</a>
+    {% elif f.is_filtered %}
+      <p>Try fewer words, part of a serial number or IP, or remove a filter.</p>
+      <a class="btn" href="?period=all">{% include "partials/icon.html" with name="undo" %} Clear search and filters</a>
+    {% else %}
+      <p>Record your first invoice and its items. It takes about a minute.</p>
+      <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New purchase</a>
+    {% endif %}
   </div>
   {% endif %}
+</div>
 
   {# Slide-over preview #}
   <template x-teleport="body">

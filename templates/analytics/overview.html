@@ -29,7 +29,7 @@
 <section class="card viz-card" x-data="{ table: false }">
   <div class="card-head">
     <div><h2>Spend by month</h2><p>{% if item_level %}Item amounts{% else %}Bill amounts{% endif %}, by purchase date.</p></div>
-    {% if monthly %}<button type="button" class="btn btn-ghost btn-sm" @click="table = !table" x-text="table ? 'Show chart' : 'Show table'">Show table</button>{% endif %}
+    {% if monthly %}<button type="button" class="btn btn-ghost btn-sm" @click="flipCard($el, () => table = !table)" x-text="table ? 'Show chart' : 'Show table'">Show table</button>{% endif %}
   </div>
   {% if monthly %}
   <div class="vchart" x-show="!table">

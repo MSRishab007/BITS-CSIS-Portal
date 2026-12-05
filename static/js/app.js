@@ -109,11 +109,33 @@
       thumb.style.width = `${a.width}px`;
     }
   }
+  // Where each segmented control's thumb is just before the content is swapped.
+  const segThumbs = new Map();
+  document.addEventListener("htmx:beforeSwap", () => {
+    document.querySelectorAll("#content .segmented").forEach((seg) => {
+      const th = seg.querySelector(".thumb");
+      if (!th) return;
+      const c = seg.getBoundingClientRect(), r = th.getBoundingClientRect();
+      if (r.width) segThumbs.set(seg.getAttribute("aria-label") || "", { x: r.left - c.left, w: r.width });
+    });
+  });
   function bindSegmented(seg) {
     const thumb = seg.querySelector(".thumb");
-    if (!thumb) return;
+    if (!thumb || seg.dataset.bound) return;
+    seg.dataset.bound = "1";
     const place = (el) => placeThumb(seg, thumb, el, false);
-    place(seg.querySelector(".on"));
+    // When the page is re-rendered after a click (a filter change swaps the
+    // content), the new control takes over from wherever the old thumb was,
+    // mid-slide, and finishes the slide; otherwise it starts in place.
+    const key = seg.getAttribute("aria-label") || "";
+    const was = segThumbs.get(key);
+    segThumbs.delete(key);
+    thumb.style.transition = "none";
+    if (was) { Object.assign(thumb.style, { opacity: 1, transform: `translateX(${was.x}px)`, width: `${was.w}px` }); }
+    else place(seg.querySelector(".on"));
+    void thumb.offsetWidth;
+    thumb.style.transition = "";
+    if (was) place(seg.querySelector(".on"));
     seg.querySelectorAll("a, button").forEach((el) => {
       el.addEventListener("click", () => { seg.querySelectorAll(".on").forEach((o) => o.classList.remove("on")); el.classList.add("on"); place(el); });
     });
@@ -245,6 +267,36 @@
     });
     if ("ResizeObserver" in window) new ResizeObserver(() => placeGlider(group, false)).observe(group);
   }
+
+  // ---------------------------------------------------------------- chart <-> table flip
+  // "Show table" turns the chart card over: it rotates edge-on, the content
+  // swaps while it can't be seen, and it turns back with the table (and the
+  // card's height eases to the new content).
+  window.flipCard = function (btn, toggle) {
+    const card = btn.closest(".card");
+    if (!card || reduceMotion || !card.animate) { toggle(); return; }
+    if (card._flipping) return;
+    card._flipping = true;
+    const dir = card.classList.contains("is-flipped") ? -1 : 1;
+    const h0 = card.offsetHeight;
+    card.classList.add("flipping");
+    const out = card.animate([
+      { transform: "perspective(1400px) rotateY(0deg)", filter: "brightness(1)" },
+      { transform: `perspective(1400px) rotateY(${88 * dir}deg)`, filter: "brightness(.82)" },
+    ], { duration: 230, easing: "cubic-bezier(.45, 0, .9, .5)" });
+    out.onfinish = () => {
+      toggle();
+      card.classList.toggle("is-flipped");
+      requestAnimationFrame(() => requestAnimationFrame(() => {   // let Alpine render the other side
+        const h1 = card.offsetHeight;
+        const back = card.animate([
+          { transform: `perspective(1400px) rotateY(${-88 * dir}deg)`, height: h0 + "px", filter: "brightness(.82)" },
+          { transform: "perspective(1400px) rotateY(0deg)", height: h1 + "px", filter: "brightness(1)" },
+        ], { duration: 420, easing: "cubic-bezier(.2, .9, .3, 1.15)" });
+        back.onfinish = () => { card._flipping = false; card.classList.remove("flipping"); };
+      }));
+    };
+  };
 
   // ---------------------------------------------------------------- downloads
   // Links marked data-download fetch the file here instead of leaving it to the
@@ -516,6 +568,7 @@
     if (keepScroll !== null) { window.scrollTo({ top: keepScroll, behavior: "instant" }); }
     const c = document.getElementById("content");
     if (morphState && c) { playMorph(c, morphState); morphState = null; }
+    c?.querySelectorAll(".segmented").forEach(bindSegmented);   // before paint: no frame without the thumb
   });
   document.addEventListener("htmx:afterSettle", (e) => {
     finishProgress();

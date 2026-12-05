@@ -377,7 +377,7 @@ form.inline { display: inline; }
   border: 0; background: none; border-radius: 6px; font: inherit; font-size: .82rem; font-weight: 550; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .segmented a:hover { text-decoration: none; color: var(--text); }
 .segmented .on { color: var(--text); }
-.segmented .thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; border-radius: 6px; background: var(--surface);
+.segmented .thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; opacity: 0; border-radius: 6px; background: var(--surface);
   box-shadow: var(--shadow); transition: transform .28s var(--snap), width .28s var(--snap); }
 
 /* Tabs */
@@ -1344,9 +1344,13 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 .scan-badge { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; color: var(--accent);
   background: var(--accent-soft); position: relative; overflow: hidden; }
 .scan-badge svg { width: 24px; height: 24px; }
-.scan-badge::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 2px; background: var(--tri);
-  animation: badge-sweep 2.4s var(--ease) infinite; }
-@keyframes badge-sweep { 0%, 100% { top: 12px; opacity: 0; } 15%, 85% { opacity: 1; } 50% { top: 32px; } }
+/* The icon's own scan line is replaced by a tri-colour one that sweeps between
+   the corner brackets. 46px badge, 24px icon centred: brackets span 15–31px,
+   the line 18–28px across, travelling 16–29px down. */
+.scan-badge .a-laser { opacity: 0; }
+.scan-badge::after { content: ""; position: absolute; left: 18px; right: 18px; top: 22px; height: 2px; border-radius: 2px; background: var(--tri);
+  box-shadow: 0 0 6px rgba(112, 192, 232, .7); animation: badge-sweep 2s ease-in-out infinite; }
+@keyframes badge-sweep { 0%, 100% { top: 16px; } 50% { top: 29px; } }
 
 /* Segmented control with a sliding pill */
 .scan-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: var(--surface-3); }
@@ -1520,6 +1524,7 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 @media (prefers-reduced-motion: reduce) {
   .printer.is-printing .receipt, .printer.is-printing .rc-line, .printer.is-printing .rc-stamp, .printer.is-printing .receipt::after,
   .is-scanning .vf-laser, .is-decoding .dz-sweep, .vf-c, .scan-badge::after { animation: none !important; }
+  .scan-badge::after { top: 22px; }
   .is-scanning .vf-laser { opacity: 1; top: 50%; }
 }
 @media print {
@@ -1645,3 +1650,7 @@ form[style*="--dir"] .glide-in { animation: glide-in .36s var(--ease) both; }
 .dl-x:hover { color: var(--text); background: var(--surface-2); }
 @media (max-width: 600px) { .dl-stack { left: 12px; right: 12px; bottom: 12px; width: auto; } }
 .menu-item.dl-busy { position: relative; overflow: hidden; }
+
+/* Chart card turning over to its table (window.flipCard) */
+.card.flipping { overflow: hidden; backface-visibility: hidden; will-change: transform; z-index: 2; }
+.card.flipping .viz-tip { display: none; }

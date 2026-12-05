@@ -229,3 +229,16 @@ class EntranceAnimationTests(TestCase):
         import re
         for rule in re.findall(r"\.page-head[^{]*\{[^}]*animation:[^}]*\}", css):
             self.assertNotIn(" both", rule, rule)
+
+
+class TableScrollTests(TestCase):
+    def test_tables_do_not_block_page_scrolling(self):
+        # A wide-table box scrolls sideways; blocking scroll chaining on both axes
+        # stopped the mouse wheel from scrolling the page over any table.
+        import re
+        from pathlib import Path
+        from django.conf import settings
+        css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+        for rule in re.findall(r"[^{}]*\.table-wrap[^{}]*\{[^}]*overscroll-behavior[^}]*\}", css):
+            self.assertNotRegex(rule, r"overscroll-behavior:\s*(contain|none)", rule)
+        self.assertIn("overscroll-behavior-y: auto", css)

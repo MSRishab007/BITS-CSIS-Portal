@@ -36,7 +36,7 @@
 </section>
 {% endif %}
 
-<div class="viz-grid" style="margin-top:0">
+<div class="viz-grid">
   <section class="card viz-card">
     <div class="card-head"><div><h2>Spend by month</h2><p>{{ fy_label }}, bill amounts.</p></div>
       <a class="btn btn-ghost btn-sm" href="{% url 'analytics:overview' %}">Details {% include "partials/icon.html" with name="arrow-right" %}</a></div>
@@ -93,7 +93,7 @@
 </div>
 
 {% if expiring %}
-<section class="card" style="margin-top:16px">
+<section class="card">
   <div class="card-head"><div><h2>Warranties ending soon</h2><p>Next 60 days.</p></div></div>
   <ul class="timeline">
     {% for it in expiring %}

@@ -88,7 +88,7 @@ body { overscroll-behavior: none; overflow-x: clip; }
    scroll container, and "contain" on both axes stopped the mouse wheel from
    scrolling the page while the pointer was over a table. */
 .table-wrap, .unit-grid-wrap { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
-.sidebar, .cmdk-list, .ms-options, .drawer { overscroll-behavior-y: contain; }
+.cmdk-list, .ms-options, .drawer { overscroll-behavior-y: contain; }
 body {
   margin: 0; font-family: var(--font); font-size: 14px; line-height: 1.55; letter-spacing: -.003em;
   color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
@@ -231,10 +231,11 @@ kbd, .kbd { font-family: var(--mono); font-size: .7rem; padding: 1px 6px; border
 
 /* ---------- Cards ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 22px; }
-.card + .card { margin-top: 16px; }
+.card + .card { margin-top: 20px; }   /* one gap between stacked blocks, everywhere */
 /* Vertical rhythm: every section on a page gets the same gap above it. */
 .content > .card + .alert, .content > .stats + .alert, .content > .viz-grid + .card,
-.content > .viz-grid + section, .content > .alert + .card, .content > .alert + .viz-grid { margin-top: 20px; }
+.content > .viz-grid + section, .content > .alert + .card, .content > .alert + .viz-grid,
+.content > .card + .viz-grid, .content > .viz-grid + .viz-grid { margin-top: 20px; }
 .content > .stats:first-child, .page-head + .stats { margin-top: 0; }
 /* Cards side by side (in any grid) line up: the stacking gap only applies to vertical stacks. */
 .grid > .card + .card, .stats > .card + .card, .viz-grid > .card + .card { margin-top: 0; }
@@ -1900,3 +1901,6 @@ mark.hl { background: color-mix(in srgb, var(--bits-yellow) 38%, transparent); c
 /* Solid danger buttons keep their red on hover and press (they used to turn white on hover) */
 .btn-danger-solid:not(:disabled):hover { background: color-mix(in srgb, var(--error) 88%, #000); border-color: transparent; color: #fff;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 18%, transparent), 0 8px 20px -8px color-mix(in srgb, var(--error) 70%, transparent); }
+
+/* Printing (or any view that never scrolls): cards waiting to fade in on scroll are shown */
+@media print { .reveal-on-scroll { opacity: 1 !important; transform: none !important; } }

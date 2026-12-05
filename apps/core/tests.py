@@ -242,3 +242,14 @@ class TableScrollTests(TestCase):
         for rule in re.findall(r"[^{}]*\.table-wrap[^{}]*\{[^}]*overscroll-behavior[^}]*\}", css):
             self.assertNotRegex(rule, r"overscroll-behavior:\s*(contain|none)", rule)
         self.assertIn("overscroll-behavior-y: auto", css)
+
+
+class DashboardSpacingTests(TestCase):
+    def test_dashboard_sections_are_not_glued_together(self):
+        # An inline margin-top:0 on the charts row made it touch the "Needs attention" card.
+        from pathlib import Path
+        from django.conf import settings
+        html = (Path(settings.BASE_DIR) / "templates/core/home.html").read_text(encoding="utf-8")
+        self.assertNotIn('style="margin-top', html)
+        css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+        self.assertIn(".content > .card + .viz-grid", css)

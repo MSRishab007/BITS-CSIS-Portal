@@ -1,0 +1,50 @@
+{% load static portal_tags %}{% comment %}
+A unit's public card, styled as a printed receipt. Shown to anyone who scans the
+unit's QR label (and on the /scan/ page). Only basic facts: never the network
+details, cost, invoice, vendor, owner or log.
+{% endcomment %}
+<article class="receipt" aria-label="Unit {{ code }}">
+  <div class="rc-paper">
+    <header class="rc-head rc-line" style="--i:0">
+      <img src="{% static 'img/bits-logo-160.png' %}" alt="" width="44" height="44">
+      <div><strong>BITS Pilani</strong><span>{{ DEPARTMENT_NAME }}</span></div>
+    </header>
+    <div class="rc-tri rc-line" style="--i:1" aria-hidden="true"></div>
+
+    <div class="rc-title rc-line" style="--i:2">
+      <span class="rc-code mono">{{ code }}</span>
+      <h2>{{ item.item_name }}</h2>
+      <span class="muted">{{ item.category }} · {{ item.item_type.name }}</span>
+      {% if item.spec_summary %}<span class="rc-spec">{{ item.spec_summary }}</span>{% endif %}
+    </div>
+
+    <dl class="rc-rows">
+      {% if unit.serial_number %}<div class="rc-row rc-line" style="--i:3"><dt>Serial / service tag</dt><dd class="mono">{{ unit.serial_number }}</dd></div>{% endif %}
+      {% if unit.asset_tag %}<div class="rc-row rc-line" style="--i:4"><dt>Asset tag</dt><dd class="mono">{{ unit.asset_tag }}</dd></div>{% endif %}
+      <div class="rc-row rc-line" style="--i:5"><dt>Purchased</dt><dd>{% if purchase.is_existing %}Before the portal{% if purchase.purchase_date %} · {{ purchase.purchase_date|date:"j M Y" }}{% endif %}{% else %}{{ purchase.purchase_date|date:"j M Y" }}{% endif %}</dd></div>
+      <div class="rc-row rc-line" style="--i:6"><dt>Warranty</dt><dd>{% if item.warranty_end_date %}<span class="rc-dot rc-{{ item.warranty_state }}"></span>{% if item.warranty_state == "expired" %}Ended{% else %}Until{% endif %} {{ item.warranty_end_date|date:"j M Y" }}{% else %}Not recorded{% endif %}</dd></div>
+      <div class="rc-row rc-line" style="--i:7"><dt>Location</dt><dd>{{ unit.venue|default:"Not recorded" }}</dd></div>
+      {% if unit.administered_by %}<div class="rc-row rc-line" style="--i:8"><dt>Looked after by</dt><dd>{{ unit.administered_by }}</dd></div>{% endif %}
+      <div class="rc-row rc-line" style="--i:9"><dt>Condition</dt><dd><span class="rc-dot {{ unit.condition|condition_class }}"></span>{{ unit.get_condition_display }}</dd></div>
+      {% if unit.last_verified_on %}<div class="rc-row rc-line" style="--i:10"><dt>Last verified</dt><dd>{{ unit.last_verified_on|date:"j M Y" }}</dd></div>{% endif %}
+    </dl>
+
+    <div class="rc-stamp rc-{{ unit.status|lower }}" aria-label="Status: {{ unit.get_status_display }}">{{ unit.get_status_display }}</div>
+
+    <div class="rc-foot rc-line" style="--i:11">
+      <div class="rc-bars" aria-hidden="true">{% for w in barcode %}<i style="--w:{{ w }}"></i>{% endfor %}</div>
+      <span class="mono">{{ unit.public_token|upper }} · {{ printed_at|date:"j M Y, H:i" }}</span>
+    </div>
+
+    <div class="rc-actions rc-line" style="--i:12">
+      {% if full_url %}
+        <a class="btn btn-primary btn-block" href="{{ full_url }}">Open full record and log {% include "partials/icon.html" with name="arrow-right" %}</a>
+      {% elif signin_url %}
+        <a class="btn btn-primary btn-block" href="{{ signin_url }}">Sign in for the full record {% include "partials/icon.html" with name="arrow-right" %}</a>
+        <p class="small muted">The log, network details and invoice are visible to the unit's owner, the HoD and administrators.</p>
+      {% else %}
+        <p class="small muted">The full record and log are visible to the unit's owner, the HoD and administrators.</p>
+      {% endif %}
+    </div>
+  </div>
+</article>

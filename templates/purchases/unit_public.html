@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · {{ item.item_name }}{% endblock %}
+{% block content %}
+<div class="public-card-page">
+  {% if request.GET.view == "public" and full_url %}<div class="alert alert-info">This is what anyone who scans the label sees. <a href="{{ full_url }}">Back to the full record</a></div>
+  {% else %}<div class="alert alert-info">You can see this unit's basic card; its full record belongs to another faculty member.</div>{% endif %}
+  <div class="printer is-printing is-static"><div class="printer-out">{% include "purchases/_receipt.html" %}</div></div>
+</div>
+{% endblock %}
+{% block auth_content %}
+<div class="public-shell">
+  {% include "purchases/_public_bar.html" %}
+  <div class="public-card-page">
+    <div class="printer is-printing is-static"><div class="printer-out">{% include "purchases/_receipt.html" %}</div></div>
+  </div>
+</div>
+{% endblock %}

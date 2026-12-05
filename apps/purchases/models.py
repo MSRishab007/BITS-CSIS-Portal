@@ -389,6 +389,20 @@ def validate_mac_list(value: str):
             raise ValidationError(f"'{part}' is not a MAC address (like 3C:EC:EF:12:34:56).")
 
 
+TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i: easy to read aloud
+
+
+def new_public_token() -> str:
+    """Random code for a unit's QR label, e.g. 'k7mq2xv9da' (31^10 ≈ 8 × 10^14 possibilities,
+    so codes can't be guessed or listed). Always contains a letter, so it never
+    looks like a plain number."""
+    import secrets
+    while True:
+        token = "".join(secrets.choice(TOKEN_ALPHABET) for _ in range(10))
+        if any(c.isalpha() for c in token):
+            return token
+
+
 class Asset(TimeStampedModel):
     """One physical unit of a purchased item."""
 
@@ -428,8 +442,12 @@ class Asset(TimeStampedModel):
         help_text="Date of the last stock verification / physical check.",
     )
     remarks = models.TextField(blank=True)
+    public_token = models.CharField(
+        max_length=16, unique=True, default=new_public_token, editable=False,
+        help_text="Random code in the unit's QR label; opens its public card.",
+    )
 
-    history = HistoricalRecords()
+    history = HistoricalRecords(excluded_fields=["public_token"])
     objects = AssetQuerySet.as_manager()
 
     class Meta:

@@ -7,9 +7,14 @@ The log ("timeline") merges three sources, newest first:
 Field changes caused by an event (a handover changing "administered by")
 are shown under that event rather than as a separate entry.
 
-Printable QR labels live here too: each label's code opens /u/<id>/, which
-redirects to the unit page (sign-in first if needed).
+Printable QR labels live here too. Each label's code opens /u/<public code>/:
+people who may see the unit go straight to its full page; anyone else
+(including visitors who aren't signed in) sees a short public card with the
+basics (what it is, where it is, when it was bought, warranty, condition)
+and never the network details, cost, invoice or log. The /scan/ page reads a
+label with the camera or from a photo and shows the same card.
 """
+import re
 import datetime
 import os
 from dataclasses import dataclass, field
@@ -19,9 +24,11 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.template.loader import render_to_string
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -56,9 +63,9 @@ def _can_edit(user, unit) -> bool:
 # QR codes
 # --------------------------------------------------------------------------
 def unit_url(request, unit) -> str:
-    """Absolute address the QR code opens. PORTAL_BASE_URL wins when set, so
-    labels printed from any machine point at the real site."""
-    path = reverse("unit_short", args=[unit.pk])
+    """Absolute address the QR code opens (/u/<public code>/). PORTAL_BASE_URL
+    wins when set, so labels printed from any machine point at the real site."""
+    path = reverse("unit_public", args=[unit.public_token])
     base = getattr(settings, "PORTAL_BASE_URL", "").rstrip("/")
     return f"{base}{path}" if base else request.build_absolute_uri(path)
 
@@ -190,8 +197,79 @@ def build_timeline(unit) -> list[Entry]:
 @login_required
 @require_GET
 def unit_short(request, pk):
-    """Where a label's QR code points: a short, stable address."""
+    """Short address by number (/u/42/), for signed-in users."""
     return redirect("assets:unit", pk=pk)
+
+
+# --------------------------------------------------------------------------
+# Public card ("receipt") and the scanner
+# --------------------------------------------------------------------------
+def _may_see(user, unit) -> bool:
+    return Asset.objects.visible_to(user).filter(pk=unit.pk).exists()
+
+
+def receipt_context(request, unit) -> dict:
+    """What the public card shows. Deliberately leaves out IP/MAC/hostname,
+    cost, invoice, vendor, owner and the log."""
+    full = reverse("assets:unit", args=[unit.pk])
+    may_see = request.user.is_authenticated and _may_see(request.user, unit)
+    item, purchase = unit.item, unit.item.purchase
+    return {
+        "unit": unit, "item": item, "purchase": purchase, "code": unit_code(unit),
+        "full_url": full if may_see else "",
+        "signin_url": "" if request.user.is_authenticated else
+                      f"{reverse('accounts:login')}?next={reverse('unit_public', args=[unit.public_token])}",
+        "printed_at": timezone.localtime(),
+        "barcode": [int(c, 36) % 4 + 1 for c in unit.public_token * 3],
+    }
+
+
+def unit_public(request, token):
+    """Where a label's QR code points."""
+    unit = get_object_or_404(Asset.objects.select_related(*UNIT_RELATED), public_token=token)
+    if request.user.is_authenticated and _may_see(request.user, unit) and request.GET.get("view") != "public":
+        return redirect("assets:unit", pk=unit.pk)
+    if not request.user.is_authenticated and not settings.PUBLIC_UNIT_PAGES:
+        return redirect_to_login(request.get_full_path())
+    return render(request, "purchases/unit_public.html", receipt_context(request, unit))
+
+
+@require_GET
+def scan(request):
+    return render(request, "purchases/scan.html", {"public": settings.PUBLIC_UNIT_PAGES})
+
+
+TOKEN_RE = re.compile(r"/u/([a-z0-9]{6,16})/?(?:[?#].*)?$")
+NUMBER_RE = re.compile(r"(?:/u/(\d+)/?(?:[?#].*)?$|^U-?(\d{1,9})$)", re.I)
+
+
+@require_GET
+def scan_lookup(request):
+    """What a scanned code points at, as the card's HTML (JSON for the page script).
+    Accepts a label's URL, its bare public code, or (signed in) a unit code like U-00042."""
+    text = request.GET.get("code", "").strip()[:500]
+    if re.fullmatch(r"[A-Za-z0-9]{10}", text) and not text.isdigit():
+        text = text.lower()          # a public code typed by hand, any case
+    unit = None
+    m = TOKEN_RE.search(text) or (re.fullmatch(r"[a-z0-9]{10}", text) and re.match(r"(.*)", text))
+    if m and not m.group(1).isdigit():
+        unit = Asset.objects.select_related(*UNIT_RELATED).filter(public_token=m.group(1)).first()
+    elif (n := NUMBER_RE.search(text)):
+        if not request.user.is_authenticated:
+            return JsonResponse({"ok": False, "message": "Sign in to look up a unit by its number. "
+                                 "Labels' QR codes work without signing in."}, status=404)
+        unit = Asset.objects.visible_to(request.user).select_related(*UNIT_RELATED).filter(
+            pk=int(n.group(1) or n.group(2))).first()
+    else:
+        return JsonResponse({"ok": False, "message": "That code isn't a CSIS unit label."}, status=404)
+    if unit is None:
+        return JsonResponse({"ok": False, "message": "No unit matches this label. It may have been removed."},
+                            status=404)
+    if not request.user.is_authenticated and not settings.PUBLIC_UNIT_PAGES:
+        return JsonResponse({"ok": False, "message": "Sign in to see this unit."}, status=403)
+    ctx = receipt_context(request, unit)
+    return JsonResponse({"ok": True, "code": ctx["code"], "url": ctx["full_url"],
+                         "html": render_to_string("purchases/_receipt.html", ctx, request=request)})
 
 
 @login_required

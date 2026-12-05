@@ -13,8 +13,11 @@ urlpatterns = [
     path("accounts/", include("apps.accounts.urls")),
     path("purchases/", include("apps.purchases.urls")),
     path("assets/", include("apps.purchases.asset_urls")),
-    # Short address printed in each unit's QR label
+    # Units: QR labels open /u/<public code>/; /u/<number>/ is a short link for signed-in users
     path("u/<int:pk>/", unit_views.unit_short, name="unit_short"),
+    path("u/<slug:token>/", unit_views.unit_public, name="unit_public"),
+    path("scan/", unit_views.scan, name="scan"),
+    path("scan/lookup/", unit_views.scan_lookup, name="scan_lookup"),
     path("manage/", include("apps.administration.urls")),
     path("analytics/", include("apps.analytics.urls")),
     path("", include("apps.core.urls")),

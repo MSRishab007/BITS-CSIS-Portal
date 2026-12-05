@@ -3,7 +3,7 @@
 {% block title %}Sign in{% endblock %}
 {% block auth_content %}
 <div class="card auth-card">
-  <img class="auth-logo" src="{% static 'img/bits-logo-480.png' %}" alt="BITS Pilani logo" width="104" height="104">
+  {% include "partials/logo_coin.html" with cls="auth-logo" size=104 src="img/bits-logo-480.png" %}
   <div class="auth-org">BITS Pilani · {{ DEPARTMENT_NAME }}</div>
   <div class="tagline" aria-label="innovate, achieve, lead"><span>innovate</span><i>·</i><span>achieve</span><i>·</i><span>lead</span></div>
   <h1>{{ PORTAL_NAME }}</h1>
@@ -53,5 +53,6 @@
     </template>
   </div>
   <p class="muted small" style="margin:18px 0 0;text-align:center">Forgot your password? Ask the department office to reset it.</p>
+  <a class="auth-scan-link" href="{% url 'scan' %}">{% include "partials/icon.html" with name="scan" %}<span><strong>Scan a unit label</strong><small>See what a piece of equipment is, without signing in</small></span>{% include "partials/icon.html" with name="arrow-right" %}</a>
 </div>
 {% endblock %}

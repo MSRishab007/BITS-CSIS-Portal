@@ -44,7 +44,7 @@
             <div class="lb-name">{{ c.unit.item.item_name }}</div>
             {% if c.unit.serial_number %}<div class="lb-row">S/N <b>{{ c.unit.serial_number }}</b></div>{% endif %}
             {% if c.unit.asset_tag %}<div class="lb-row">Tag <b>{{ c.unit.asset_tag }}</b></div>{% endif %}
-            <div class="lb-code">{{ c.code }}</div>
+            <div class="lb-code">{{ c.code }} <small title="Public code: type it on the Scan page if the QR won't read">{{ c.unit.public_token }}</small></div>
           </div>
           <div class="lb-stripe"></div>
         </div>

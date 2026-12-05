@@ -731,6 +731,180 @@
       close() { this.open = false; this.openId = null; },
     }));
 
+    // QR scanner (/scan/): live camera or a photo, then the unit's card prints out.
+    let jsQRLoading = null;
+    const loadJsQR = (src) => window.jsQR ? Promise.resolve(window.jsQR) : (jsQRLoading ||= new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = () => ok(window.jsQR); s.onerror = () => { jsQRLoading = null; fail(new Error("jsQR")); };
+      document.head.appendChild(s);
+    }));
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    Alpine.data("scanner", () => ({
+      mode: "upload", state: "idle", status: "", camError: "", camOn: false, preview: "", drag: false,
+      receipt: false, manual: "", stream: null, timer: 0, detector: null, canvas: null, run: 0, lookupUrl: "", jsqrUrl: "",
+      init() {
+        this.lookupUrl = this.$el.dataset.lookup; this.jsqrUrl = this.$el.dataset.jsqr;
+        // Phones and tablets scan live; laptops and PCs start with a photo upload.
+        this.mode = matchMedia("(pointer: coarse)").matches ? "camera" : "upload";
+        if ("BarcodeDetector" in window) {
+          Promise.resolve(BarcodeDetector.getSupportedFormats?.() || ["qr_code"]).then((f) => {
+            if (f.includes("qr_code")) this.detector = new BarcodeDetector({ formats: ["qr_code"] });
+          }).catch(() => {});
+        }
+        this.onPaste = (e) => {
+          const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));
+          if (f) { e.preventDefault(); this.setMode("upload"); this.readFile(f); }
+        };
+        document.addEventListener("paste", this.onPaste);
+        this.onHide = () => { if (document.hidden) this.stopCamera(); else if (this.mode === "camera" && !this.receipt) this.startCamera(); };
+        document.addEventListener("visibilitychange", this.onHide);
+        if (this.mode === "camera") this.$nextTick(() => this.startCamera());
+      },
+      destroy() {
+        this.stopCamera();
+        document.removeEventListener("paste", this.onPaste);
+        document.removeEventListener("visibilitychange", this.onHide);
+        if (this.preview) URL.revokeObjectURL(this.preview);
+      },
+      setMode(m) {
+        if (m === this.mode) return;
+        this.mode = m; this.status = "";
+        if (this.state === "error") this.state = "idle";
+        if (m === "camera" && !this.receipt) this.startCamera(); else this.stopCamera();
+      },
+
+      // ---- camera
+      async startCamera() {
+        this.camError = "";
+        if (this.stream) return;
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+          this.camError = "The camera only works over a secure (https) connection. Upload a photo of the label instead.";
+          return;
+        }
+        const run = ++this.run;
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          });
+          if (run !== this.run || this.mode !== "camera") { stream.getTracks().forEach((t) => t.stop()); return; }
+          this.stream = stream;
+          const v = this.$refs.video;
+          v.srcObject = stream;
+          await v.play();
+          this.camOn = true; this.state = "scanning"; this.status = "Looking for a QR code…";
+          this.tick();
+        } catch (e) {
+          this.camError = e.name === "NotAllowedError"
+            ? "Camera access was blocked. Allow it from the address bar, or upload a photo of the label."
+            : "No camera could be opened on this device. Upload a photo of the label instead.";
+        }
+      },
+      stopCamera() {
+        this.run++;
+        clearTimeout(this.timer);
+        this.stream?.getTracks().forEach((t) => t.stop());
+        this.stream = null; this.camOn = false;
+        if (this.state === "scanning") { this.state = "idle"; this.status = ""; }
+      },
+      async tick() {
+        if (!this.stream || this.state !== "scanning") return;
+        const v = this.$refs.video;
+        if (v.readyState >= 2 && v.videoWidth) {
+          const text = await this.decode(v, v.videoWidth, v.videoHeight, true);
+          if (text && this.state === "scanning") { v.pause(); this.found(text); return; }
+        }
+        this.timer = setTimeout(() => this.tick(), 110);
+      },
+
+      // ---- decoding (built-in detector first, jsQR otherwise)
+      async decode(src, w, h, live) {
+        if (this.detector) {
+          try { const r = await this.detector.detect(src); if (r[0]) return r[0].rawValue; if (live) return null; }
+          catch (e) { this.detector = null; }
+        }
+        let jsQR;
+        try { jsQR = await loadJsQR(this.jsqrUrl); } catch (e) { return null; }
+        this.canvas ||= document.createElement("canvas");
+        const ctx = this.canvas.getContext("2d", { willReadFrequently: true });
+        // Photos from phones are large and the code may be small: try a few sizes.
+        for (const size of live ? [720] : [1800, 1200, 800, 500]) {
+          const k = Math.min(1, size / Math.max(w, h));
+          const cw = Math.round(w * k), ch = Math.round(h * k);
+          this.canvas.width = cw; this.canvas.height = ch;
+          ctx.drawImage(src, 0, 0, cw, ch);
+          const r = jsQR(ctx.getImageData(0, 0, cw, ch).data, cw, ch, { inversionAttempts: live ? "dontInvert" : "attemptBoth" });
+          if (r?.data) return r.data;
+        }
+        return null;
+      },
+
+      // ---- photo
+      pick(e) { const f = e.target.files?.[0]; if (f) this.readFile(f); e.target.value = ""; },
+      drop(e) { this.drag = false; const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith("image/")); if (f) this.readFile(f); else this.fail("That isn't an image. Drop a photo of the label."); },
+      async readFile(file) {
+        if (!file.type.startsWith("image/")) return this.fail("That isn't an image. Choose a photo of the label.");
+        if (this.receipt) this.clearReceipt();
+        if (this.preview) URL.revokeObjectURL(this.preview);
+        this.preview = URL.createObjectURL(file);
+        this.state = "decoding"; this.status = "Reading the photo…";
+        let img;
+        try { img = await createImageBitmap(file); }
+        catch (e) { img = new Image(); img.src = this.preview; try { await img.decode(); } catch (err) { return this.fail("Couldn't open that image."); } }
+        const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
+        // Let the sweep play at least once so a fast result still feels like a scan.
+        const [text] = await Promise.all([this.decode(img, w, h, false), wait(reduceMotion ? 0 : 950)]);
+        if (text) this.found(text);
+        else this.fail("No QR code found in this photo. Try a closer, sharper, well-lit photo of the label.");
+      },
+      manualLookup() { const t = this.manual.trim(); if (t) { this.stopCamera(); this.found(t, true); } },
+
+      // ---- result
+      fail(msg) { this.state = "error"; this.status = msg; },
+      async found(text, typed) {
+        this.state = "found"; this.status = typed ? "Looking it up…" : "Label read. Looking it up…";
+        if (!this.lookupUrl) { this.stopCamera(); return this.fail("Label read. Looking units up needs the live portal; this is a static preview."); }
+        if (!typed) navigator.vibrate?.(35);
+        let data;
+        try {
+          const res = await fetch(`${this.lookupUrl}?code=${encodeURIComponent(text)}`, {
+            credentials: "same-origin", headers: { Accept: "application/json" },
+          });
+          data = await res.json();
+        } catch (e) { data = { ok: false, message: "Couldn't reach the portal. Check the connection and try again." }; }
+        if (!typed) this.stopCamera();
+        if (!data.ok) {
+          this.fail(data.message);
+          if (this.mode === "camera" && !typed) setTimeout(() => { if (this.state === "error" && !this.receipt) this.startCamera(); }, 2200);
+          return;
+        }
+        this.status = `Found ${data.code}.`;
+        this.showReceipt(data.html);
+      },
+      showReceipt(html) {
+        const out = this.$refs.out;
+        out.innerHTML = html;
+        this.receipt = false;
+        requestAnimationFrame(() => {
+          this.receipt = true; this.state = "done";
+          // Phones: bring the card into view as it prints.
+          if (matchMedia("(max-width: 900px)").matches) {
+            setTimeout(() => out.closest(".printer").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }), 250);
+          }
+          out.querySelectorAll("a[href]").forEach((a) => a.addEventListener("click", (ev) => {
+            if (window.portalNavigate && document.querySelector("#content")) { ev.preventDefault(); window.portalNavigate(a.getAttribute("href")); }
+          }));
+        });
+      },
+      clearReceipt() { this.receipt = false; this.$refs.out.innerHTML = ""; },
+      reset() {
+        this.clearReceipt(); this.status = ""; this.state = "idle"; this.manual = "";
+        if (this.preview) { URL.revokeObjectURL(this.preview); this.preview = ""; }
+        if (this.mode === "camera") { this.$refs.video.play?.().catch(() => {}); this.startCamera(); }
+        else this.$refs.file.click();
+      },
+    }));
+
     // Donut: hovering a legend row highlights its slice, and vice versa.
     Alpine.data("donut", () => ({
       hot: null,

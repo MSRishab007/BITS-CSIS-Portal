@@ -388,6 +388,8 @@ class UnitEventForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.unit = unit
         self.fields["kind"].widget.attrs["x-model"] = "kind"
+        # A radio list of the kinds only: no blank "---------" choice.
+        self.fields["kind"].choices = UnitEvent.Kind.choices
         self.fields["cost"].widget.attrs.update({"step": "0.01", "min": "0", "inputmode": "decimal"})
         self.fields["condition_found"].choices = [("", "Unchanged")] + list(Asset.Condition.choices)
         if unit is not None and not self.is_bound:

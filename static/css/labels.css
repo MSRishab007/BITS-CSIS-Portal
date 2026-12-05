@@ -42,6 +42,7 @@ main { display: grid; justify-content: center; gap: 28px; padding: 18px 24px 60p
 .lb-row { font-size: 6.2pt; color: #3b404c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb-row b { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; color: #111; }
 .lb-code { margin-top: .6mm; font-family: "Geist Mono", ui-monospace, monospace; font-size: 10.5pt; font-weight: 700; letter-spacing: -.02em; color: var(--navy); }
+.lb-code small { font-size: 5.6pt; font-weight: 500; letter-spacing: .04em; color: #5b6170; margin-left: .8mm; }
 .lb-stripe { position: absolute; left: 3mm; right: 3mm; bottom: 1.6mm; height: .8mm; border-radius: 1mm; background: var(--tri); }
 
 /* Plain paper: visible cut lines instead of label edges */

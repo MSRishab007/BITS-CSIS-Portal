@@ -33,7 +33,7 @@
   <aside class="sidebar" :class="nav && 'open'">
     <div class="tri-stripe" aria-hidden="true"></div>
     <a class="brand" href="{% url 'core:home' %}" title="{{ PORTAL_NAME }}">
-      <img class="brand-logo" src="{% static 'img/bits-logo-160.png' %}" alt="BITS Pilani logo" width="64" height="64">
+      {% include "partials/logo_coin.html" with cls="brand-logo" size=64 src="img/bits-logo-160.png" %}
       <span class="brand-text">
         <span class="brand-name">BITS Pilani</span>
         <span class="brand-sub">{{ DEPARTMENT_NAME }}<br>{{ PORTAL_NAME }}</span>
@@ -57,6 +57,7 @@
         {% include "partials/icon.html" with name="chart" %}<span class="nav-label">Analytics</span></a>
       <a class="nav-link {% if path|slice:':16' == '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:bulk_upload' %}">
         {% include "partials/icon.html" with name="file" %}<span class="nav-label">Bulk upload</span></a>
+      <a class="nav-link {% if path == '/scan/' %}active{% endif %}" href="{% url 'scan' %}">{% include "partials/icon.html" with name="scan" %}<span class="nav-label">Scan a label</span></a>
       {% if user.can_manage_faculty %}
         <div class="nav-section">Manage</div>
         <a class="nav-link {% if path|slice:':15' == '/manage/people/' %}active{% endif %}" href="{% url 'administration:people' %}">
@@ -96,7 +97,8 @@
       <button class="btn btn-ghost btn-sm btn-icon" @click="nav = true" aria-label="Open menu">{% include "partials/icon.html" with name="menu" %}</button>
       <img src="{% static 'img/bits-logo-160.png' %}" alt="" width="30" height="30">
       <strong>{{ DEPARTMENT_SHORT }} · {{ PORTAL_NAME }}</strong>
-      <button class="btn btn-ghost btn-sm btn-icon" style="margin-left:auto" @click="$dispatch('open-cmdk')" aria-label="Search">{% include "partials/icon.html" with name="search" %}</button>
+      <a class="btn btn-ghost btn-sm btn-icon" style="margin-left:auto" href="{% url 'scan' %}" aria-label="Scan a label">{% include "partials/icon.html" with name="scan" %}</a>
+      <button class="btn btn-ghost btn-sm btn-icon" @click="$dispatch('open-cmdk')" aria-label="Search">{% include "partials/icon.html" with name="search" %}</button>
     </div>
     {% if STATIC_PREVIEW %}<div class="demo-banner preview-banner" role="note"><span class="tri-dots"><i></i><i></i><i></i></span>
       <span><strong>Static preview</strong> · sample data, viewed as the Head of Department. Browse freely; saving, filter forms and exports need the live portal.{% if STATIC_PREVIEW_LIVE %} <a href="{{ STATIC_PREVIEW_LIVE }}">Open the live demo →</a>{% endif %}</span></div>
@@ -154,6 +156,7 @@
     <template x-ref="icon-settings">{% include "partials/icon.html" with name="settings" %}</template>
     <template x-ref="icon-receipt">{% include "partials/icon.html" with name="receipt" %}</template>
     <template x-ref="icon-box">{% include "partials/icon.html" with name="box" %}</template>
+    <template x-ref="icon-scan">{% include "partials/icon.html" with name="scan" %}</template>
     <template x-ref="icon-arrow-right">{% include "partials/icon.html" with name="arrow-right" %}</template>
   </div>
 </div>

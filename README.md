@@ -102,7 +102,8 @@ All permission decisions are made by role helpers on the user model
 | **Units** | Each item has exactly *quantity* units. Each unit records serial number, asset tag, hostname, IP and MAC addresses, installed OS, custodian ("administered by"), venue, rack and position, role, condition, lifecycle status and date of last physical verification. |
 | **Hardware specification** | For computing and server categories: CPU, memory, GPU model and count, storage and expansion options, which feed the compute-capacity analytics. |
 | **Unit log** | Every unit has its own page and a complete log, newest first: how it arrived, each edit to its details, and logged events (repairs with service reference, cost and outcome; handovers; moves; physical verifications; upgrades; notes; transfers; disposal). Logging an event also updates the unit: a handover changes its custodian, an open repair marks it under repair, closing the repair marks it working or not working. Attachments such as service reports are stored privately. |
-| **QR labels** | Printable label sheets (standard A4 label stock, or plain paper with cut lines) for one unit, one item or any asset-register selection, with a start position to reuse part-used sheets. Each code opens the unit's page (after sign-in), where it can be marked verified with one tap. |
+| **QR labels** | Printable label sheets (standard A4 label stock, or plain paper with cut lines) for one unit, one item or any asset-register selection, with a start position to reuse part-used sheets. Each code carries a random, unguessable public code for the unit. |
+| **Scanning and public cards** | A *Scan a label* page, open without signing in, reads a label with the phone camera or from an uploaded, dropped or pasted photo (decoded in the browser), and prints the unit's card as an animated receipt. Anyone sees only the basics: item, serial, location, purchase date, warranty, condition and status. The unit's owner, the HoD and administrators go straight to the full record and log, where a unit can be marked verified with one tap. Public cards can be switched off with `PUBLIC_UNIT_PAGES`. |
 | **Asset register** | Every unit in one filterable view (condition, status, venue, warranty, verification), exportable to Excel in the department's established column order. |
 | **Bulk import** | Excel/CSV template with drop-down lists; per-unit values in a single row; header aliases for the legacy inventory sheet; validated by a full dry run before an atomic commit. |
 | **Analytics** | Spend by month, category, funding source, vendor and faculty; units by condition; compute capacity; warranty expiry. All figures follow the active filters, and charts drill down on click. |
@@ -377,6 +378,7 @@ Settings are read from environment variables or a `.env` file (see
 | `SERVE_STATIC` | Serve static files from the application (hosts without Nginx) | off |
 | `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `LOG_DIR` | Operations | `backups`, `14`, `logs` |
 | `PORTAL_BASE_URL` | Address encoded in printed QR labels | the address in use |
+| `PUBLIC_UNIT_PAGES` | Whether scanning a label shows its basic card without sign-in | `True` |
 | `DEMO_MODE`, `DEMO_PASSWORD` | Demonstration banner and sign-in helpers; **never enable in production** | off |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | Names shown in the interface | the CSIS department |
 
@@ -395,7 +397,7 @@ The suite of 210 automated tests covers:
 - the bulk-import pipeline, including legacy header aliases and merged cells;
 - analytics aggregates and exports;
 - the audit trail and the unit log;
-- QR label generation;
+- QR label generation, public unit cards and the scanner lookup;
 - backup and restore;
 - generation of the static preview;
 - template hygiene.

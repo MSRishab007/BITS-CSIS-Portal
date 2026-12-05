@@ -26,6 +26,7 @@ env = environ.Env(
     SERVE_STATIC=(bool, False),
     DEMO_MODE=(bool, False),
     PORTAL_BASE_URL=(str, ""),
+    PUBLIC_UNIT_PAGES=(bool, True),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -56,6 +57,9 @@ DEMO_MODE = env("DEMO_MODE")
 # Address printed in QR labels, e.g. https://assets.csis.pilani.bits-pilani.ac.in
 # (blank: the address the label sheet was opened from).
 PORTAL_BASE_URL = env("PORTAL_BASE_URL")
+# Anyone who scans a unit's QR label, signed in or not, sees its basic public
+# card (no network details, cost or log). PUBLIC_UNIT_PAGES=False: sign-in first.
+PUBLIC_UNIT_PAGES = env("PUBLIC_UNIT_PAGES")
 # Set only while `manage.py build_static_site` renders the read-only GitHub Pages copy.
 STATIC_PREVIEW = False
 STATIC_PREVIEW_LIVE = ""

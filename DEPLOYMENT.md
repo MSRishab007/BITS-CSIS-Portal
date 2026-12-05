@@ -96,6 +96,8 @@ Then go to **People** and add the HoD and faculty (paste a list with **Add many*
 | `ALLOWED_EMAIL_DOMAINS` | only these email domains can have accounts |
 | `BACKUP_KEEP_DAYS` | how many days of nightly backups to keep |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | shown in the sidebar and page titles |
+| `PORTAL_BASE_URL` | the portal's real address, e.g. `https://assets.csis…`; printed into QR labels. Set it before printing any |
+| `PUBLIC_UNIT_PAGES` | `True` (default): scanning a label shows anyone the unit's basic card. `False`: sign-in first |
 
 ## 6. Turn on HTTPS
 
@@ -122,6 +124,9 @@ Open `https://…`; plain `http://` should now redirect. Re-run
 `sudo -u portal /srv/asset-portal/venv/bin/python manage.py check --deploy` from the app folder:
 only the HSTS warning should remain. After a couple of weeks without HTTPS problems you can
 set `SECURE_HSTS_SECONDS=31536000`.
+
+Phones can only use the camera on the *Scan a label* page over HTTPS (browsers block the camera
+on plain `http://`). Until HTTPS is on, the page still works by uploading a photo of the label.
 
 ## 7. Backups
 

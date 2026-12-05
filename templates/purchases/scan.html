@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Scan a label{% endblock %}
+{% block content %}{% include "purchases/_scanner.html" %}{% endblock %}
+{% block auth_content %}
+<div class="public-shell">
+  {% include "purchases/_public_bar.html" %}
+  {% include "purchases/_scanner.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% load static %}{% comment %}
+The BITS emblem as a two-sided coin, so it reads correctly on both faces when
+it flips (a single image would show its mirrored back halfway through).
+Usage: {% include "partials/logo_coin.html" with cls="brand-logo" size=64 src="img/bits-logo-160.png" %}
+{% endcomment %}<span class="logo-stage {{ cls }}-stage"><span class="logo-coin {{ cls }}" role="img" aria-label="BITS Pilani logo">
+  <img class="coin-face" src="{% static src %}" alt="" width="{{ size }}" height="{{ size }}">
+  <img class="coin-face coin-back" src="{% static src %}" alt="" width="{{ size }}" height="{{ size }}" aria-hidden="true">
+</span></span>

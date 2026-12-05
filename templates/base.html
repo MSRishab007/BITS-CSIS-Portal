@@ -7,6 +7,15 @@
   <title>{% block title %}{{ PORTAL_NAME }}{% endblock %} · {{ DEPARTMENT_SHORT }} · BITS Pilani</title>
   <link rel="icon" href="{% static 'img/bits-logo-160.png' %}" type="image/png">
   <link rel="preload" href="{% static 'vendor/geist/geist-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  {# Theme before first paint (no flash): the saved choice, else the computer's setting. #}
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
   <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   {# htmx: swap only the page content on navigation (sidebar stays, animated transitions) #}
   <meta name="htmx-config" content='{"globalViewTransitions": true, "scrollIntoViewOnBoost": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true, "scrollBehavior": "instant", "includeIndicatorStyles": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "...", "swap": true}]}'>
@@ -63,6 +72,10 @@
     {% endwith %}
 
     <div class="sidebar-foot">
+      <div class="theme-row">
+        {% include "partials/theme_toggle.html" %}
+        <span class="theme-label"><span class="tl-light">Light mode</span><span class="tl-dark">Dark mode</span></span>
+      </div>
       <div class="user-chip">
         <span class="avatar" aria-label="{{ user.full_name }}">{{ user.full_name|slice:":1"|upper }}</span>
         <span class="user-meta"><span class="name">{{ user.full_name }}</span><span class="role">{{ user.get_role_display }} · {{ user.username }}</span></span>
@@ -145,7 +158,7 @@
   </div>
 </div>
 {% else %}
-<main class="auth">{% block auth_content %}{% endblock %}</main>
+<main class="auth">{% include "partials/theme_toggle.html" with class="theme-toggle-corner" %}{% block auth_content %}{% endblock %}</main>
 {% endif %}
 
 

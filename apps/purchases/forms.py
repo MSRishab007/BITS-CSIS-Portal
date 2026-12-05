@@ -10,13 +10,14 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.utils import timezone
 from django.forms import inlineformset_factory
 
 from apps.catalog.models import (
     Category, CustomField, FundingSource, ItemType, Vendor, Venue, clean_extra, normalize_vendor_name,
 )
 
-from .models import MAX_UNITS_PER_ITEM, Asset, Purchase, PurchaseItem
+from .models import MAX_UNITS_PER_ITEM, Asset, Purchase, PurchaseItem, UnitEvent
 
 EXTRA_PREFIX = "extra__"
 DATE_WIDGET = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -348,3 +349,90 @@ class BaseUnitFormSet(forms.BaseModelFormSet):
 
 
 UnitFormSet = forms.modelformset_factory(Asset, form=UnitForm, formset=BaseUnitFormSet, extra=0, can_delete=True)
+
+
+# --------------------------------------------------------------------------
+# Unit log
+# --------------------------------------------------------------------------
+class UnitEventForm(forms.ModelForm):
+    """One form for every kind of event; the page shows the fields that apply."""
+
+    to_venue_name = forms.CharField(label="To venue", max_length=120, required=False,
+                                    widget=forms.TextInput(attrs={"list": "venue-options"}))
+
+    # Fields each kind uses (besides date, summary, details, reference, attachment)
+    KIND_FIELDS = {
+        "REPAIR": ("service_by", "cost"),
+        "HANDOVER": ("from_person", "to_person"),
+        "MOVE": ("to_venue_name", "to_rack", "to_position"),
+        "VERIFICATION": ("condition_found",),
+        "UPGRADE": ("service_by", "cost"),
+        "NOTE": (),
+        "TRANSFER": ("from_person", "to_person"),
+        "DISPOSAL": ("cost",),
+    }
+
+    class Meta:
+        model = UnitEvent
+        fields = ("kind", "date", "summary", "details", "reference", "service_by", "cost", "from_person", "to_person",
+                  "to_rack", "to_position", "condition_found", "attachment")
+        widgets = {
+            "kind": forms.RadioSelect,
+            "date": DATE_WIDGET,
+            "details": forms.Textarea(attrs={"rows": 3}),
+            "from_person": forms.TextInput(attrs={"list": "people-options"}),
+            "to_person": forms.TextInput(attrs={"list": "people-options"}),
+        }
+
+    def __init__(self, *args, unit=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.unit = unit
+        self.fields["kind"].widget.attrs["x-model"] = "kind"
+        self.fields["cost"].widget.attrs.update({"step": "0.01", "min": "0", "inputmode": "decimal"})
+        self.fields["condition_found"].choices = [("", "Unchanged")] + list(Asset.Condition.choices)
+        if unit is not None and not self.is_bound:
+            self.initial.setdefault("from_person", unit.administered_by)
+        self.instance.unit = unit
+
+    def field_kinds(self, name) -> str:
+        """Kinds that show a field, for the template's x-show."""
+        return " ".join(k for k, names in self.KIND_FIELDS.items() if name in names)
+
+    def clean(self):
+        cleaned = super().clean()
+        name = (cleaned.get("to_venue_name") or "").strip()
+        if cleaned.get("kind") == UnitEvent.Kind.MOVE and name:
+            self.instance.to_venue = Venue.get_or_create_by_name(name)[0]
+        # Drop values typed into fields of another kind before switching.
+        keep = set(self.KIND_FIELDS.get(cleaned.get("kind"), ()))
+        for f in ("service_by", "cost", "from_person", "to_person", "to_rack", "to_position", "condition_found"):
+            if f not in keep and f in cleaned:
+                cleaned[f] = None if f == "cost" else ""
+                setattr(self.instance, f, cleaned[f])
+        return cleaned
+
+
+    def add_error(self, field, error):
+        # The model reports a missing destination on `to_venue`; the form shows
+        # that as the typed "To venue" box.
+        if field == "to_venue":
+            field = "to_venue_name"
+        elif isinstance(error, ValidationError) and hasattr(error, "error_dict") and "to_venue" in error.error_dict:
+            error.error_dict["to_venue_name"] = error.error_dict.pop("to_venue")
+        super().add_error(field, error)
+
+
+class CloseRepairForm(forms.ModelForm):
+    class Meta:
+        model = UnitEvent
+        fields = ("resolved_on", "outcome", "service_by", "cost", "reference", "details", "attachment")
+        widgets = {"resolved_on": DATE_WIDGET, "details": forms.Textarea(attrs={"rows": 3})}
+        labels = {"details": "What was done"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["resolved_on"].required = True
+        self.fields["outcome"].required = True
+        self.fields["cost"].widget.attrs.update({"step": "0.01", "min": "0", "inputmode": "decimal"})
+        if not self.is_bound and not self.initial.get("resolved_on"):
+            self.initial["resolved_on"] = timezone.localdate()

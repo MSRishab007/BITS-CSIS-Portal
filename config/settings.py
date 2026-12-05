@@ -25,6 +25,7 @@ env = environ.Env(
     BACKUP_KEEP_DAYS=(int, 14),
     SERVE_STATIC=(bool, False),
     DEMO_MODE=(bool, False),
+    PORTAL_BASE_URL=(str, ""),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -52,6 +53,9 @@ if RENDER_HOST:
 # Demo deployments: shows a banner and the demo sign-in details, and lets
 # `manage.py seed_demo` fill an empty database with sample data.
 DEMO_MODE = env("DEMO_MODE")
+# Address printed in QR labels, e.g. https://assets.csis.pilani.bits-pilani.ac.in
+# (blank: the address the label sheet was opened from).
+PORTAL_BASE_URL = env("PORTAL_BASE_URL")
 # Set only while `manage.py build_static_site` renders the read-only GitHub Pages copy.
 STATIC_PREVIEW = False
 STATIC_PREVIEW_LIVE = ""

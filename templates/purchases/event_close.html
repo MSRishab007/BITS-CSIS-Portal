@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Close repair · {{ code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'assets:unit' unit.pk %}">{{ code }}</a> · {{ unit.item.item_name }}</div>
+    <h1>Close the repair</h1>
+    <p>Reported {{ event.date|date:"d M Y" }}{% if event.summary %}: {{ event.summary }}{% endif %}. Fixed or replaced marks the unit <strong>working</strong>; not repairable marks it <strong>not working</strong>.</p>
+  </div>
+</div>
+<form method="post" enctype="multipart/form-data" novalidate x-data="{ submitting: false }" @submit="submitting = true">
+  {% csrf_token %}
+  {% if form.errors %}<div class="form-errors">Please fix the highlighted fields.</div>{% endif %}
+  <section class="card">
+    <div class="grid grid-3">
+      {% include "partials/field.html" with field=form.resolved_on %}
+      {% include "partials/field.html" with field=form.outcome %}
+      {% include "partials/field.html" with field=form.cost %}
+      {% include "partials/field.html" with field=form.service_by %}
+      {% include "partials/field.html" with field=form.reference %}
+      {% include "partials/field.html" with field=form.attachment %}
+      {% include "partials/field.html" with field=form.details class="span-all" %}
+    </div>
+  </section>
+  <div class="save-bar">
+    <div class="totals"><span>{{ code }}</span></div>
+    <div class="actions">
+      <a class="btn btn-ghost" href="{% url 'assets:unit' unit.pk %}">Cancel</a>
+      <button type="submit" class="btn btn-primary" :disabled="submitting">{% include "partials/icon.html" with name="check" %} Close repair</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

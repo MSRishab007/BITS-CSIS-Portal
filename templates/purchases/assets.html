@@ -9,6 +9,7 @@
     <p>Every physical unit: where it is, who looks after it and whether it works. {{ page.paginator.count }} unit{{ page.paginator.count|pluralize }}{% if f.is_filtered %} match your filters{% endif %}.</p>
   </div>
   <div class="actions">
+    <a class="btn" hx-boost="false" href="{% url 'assets:labels' %}?{{ querystring }}" title="QR labels for the units shown">{% include "partials/icon.html" with name="file" %} Print labels</a>
     <a class="btn" hx-boost="false" href="{% url 'assets:export' %}?{{ querystring }}" title="Download what's shown as Excel">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
     <a class="btn btn-primary" href="{% url 'purchases:create' %}?kind=EXISTING">{% include "partials/icon.html" with name="plus" %} Add existing asset</a>
   </div>
@@ -59,7 +60,7 @@
       <tbody class="stagger">
       {% for u in page.object_list %}
         <tr style="--i: {{ forloop.counter0 }}" class="{% if u.status == 'DISPOSED' or u.status == 'TRANSFERRED' %}row-faded{% endif %}">
-          <td><a class="row-link" href="{% url 'purchases:units' u.item.purchase_id u.item_id %}"><strong>{{ u.item.item_name }}</strong></a>
+          <td><a class="row-link" href="{% url 'assets:unit' u.pk %}"><strong>{{ u.item.item_name }}</strong></a>
             <div class="small muted">{{ u.item.category.name }} › {{ u.item.item_type.name }}</div>
             {% if u.item.spec_summary %}<div class="small muted">{{ u.item.spec_summary }}</div>{% endif %}</td>
           <td><span class="mono">{{ u.serial_number|default:"—" }}</span>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>

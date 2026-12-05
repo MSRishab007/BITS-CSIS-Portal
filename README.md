@@ -101,6 +101,8 @@ All permission decisions are made by role helpers on the user model
 | **Existing assets** | Equipment acquired before the portal can be recorded without bill details. These records are excluded from spend figures. |
 | **Units** | Each item has exactly *quantity* units. Each unit records serial number, asset tag, hostname, IP and MAC addresses, installed OS, custodian ("administered by"), venue, rack and position, role, condition, lifecycle status and date of last physical verification. |
 | **Hardware specification** | For computing and server categories: CPU, memory, GPU model and count, storage and expansion options, which feed the compute-capacity analytics. |
+| **Unit log** | Every unit has its own page and a complete log, newest first: how it arrived, each edit to its details, and logged events (repairs with service reference, cost and outcome; handovers; moves; physical verifications; upgrades; notes; transfers; disposal). Logging an event also updates the unit: a handover changes its custodian, an open repair marks it under repair, closing the repair marks it working or not working. Attachments such as service reports are stored privately. |
+| **QR labels** | Printable label sheets (standard A4 label stock, or plain paper with cut lines) for one unit, one item or any asset-register selection, with a start position to reuse part-used sheets. Each code opens the unit's page (after sign-in), where it can be marked verified with one tap. |
 | **Asset register** | Every unit in one filterable view (condition, status, venue, warranty, verification), exportable to Excel in the department's established column order. |
 | **Bulk import** | Excel/CSV template with drop-down lists; per-unit values in a single row; header aliases for the legacy inventory sheet; validated by a full dry run before an atomic commit. |
 | **Analytics** | Spend by month, category, funding source, vendor and faculty; units by condition; compute capacity; warranty expiry. All figures follow the active filters, and charts drill down on click. |
@@ -189,6 +191,15 @@ erDiagram
         int gpus_per_unit
         json extra "custom fields"
     }
+    ASSET ||--o{ UNIT_EVENT : "has a log of"
+    UNIT_EVENT {
+        enum kind "Repair | Handover | Move | Verification | Upgrade | Note | Transfer | Disposal"
+        date date
+        string reference
+        decimal cost
+        date resolved_on
+        file attachment
+    }
     ASSET {
         string serial_number "unique"
         string asset_tag "unique"
@@ -272,6 +283,9 @@ with the other two colours. The interface provides:
 
 - persistent navigation with animated page transitions and loading skeletons;
 - values and charts that animate between filter states rather than reloading;
+- a light/dark switch (day-and-night style), remembered per browser and following
+  the operating system's setting until changed, with the new theme spreading
+  from the switch;
 - a command palette (`Ctrl + K`) to search invoices, units (by serial or IP),
   vendors, people and pages;
 - an in-portal help guide (`/help/`);
@@ -362,6 +376,7 @@ Settings are read from environment variables or a `.env` file (see
 | `SERVE_BILLS_WITH_NGINX` | Serve bills via `X-Accel-Redirect` | off |
 | `SERVE_STATIC` | Serve static files from the application (hosts without Nginx) | off |
 | `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `LOG_DIR` | Operations | `backups`, `14`, `logs` |
+| `PORTAL_BASE_URL` | Address encoded in printed QR labels | the address in use |
 | `DEMO_MODE`, `DEMO_PASSWORD` | Demonstration banner and sign-in helpers; **never enable in production** | off |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | Names shown in the interface | the CSIS department |
 
@@ -371,7 +386,7 @@ Settings are read from environment variables or a `.env` file (see
 python manage.py test
 ```
 
-The suite of 194 automated tests covers:
+The suite of 210 automated tests covers:
 
 - authentication and lockout;
 - role-based visibility and editing rights;
@@ -379,7 +394,8 @@ The suite of 194 automated tests covers:
 - unit synchronisation and uniqueness;
 - the bulk-import pipeline, including legacy header aliases and merged cells;
 - analytics aggregates and exports;
-- the audit trail;
+- the audit trail and the unit log;
+- QR label generation;
 - backup and restore;
 - generation of the static preview;
 - template hygiene.
@@ -460,16 +476,14 @@ render.yaml             Render Blueprint (demonstration)
   which the ORM supports without changes to application code.
 - Warranty and AMC renewals overwrite the previous end date; there is no
   renewal history.
-- Each purchase holds a single attachment.
+- Each purchase holds a single bill attachment (unit-log entries carry their own).
 
 **Planned work**
 
 - Google Workspace sign-in (the account model already accommodates it)
 - email reminders before warranties expire
-- per-unit maintenance logs
-- formal handover and disposal workflows with approval references
+- approval steps for handover and disposal (currently recorded, not approved in the portal)
 - multiple attachments per purchase
-- printable QR asset labels to speed up physical verification
 
 ---
 

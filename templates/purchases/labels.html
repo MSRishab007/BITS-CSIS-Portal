@@ -1,0 +1,59 @@
+{% load static portal_tags %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · {{ DEPARTMENT_SHORT }} · BITS Pilani</title>
+  <link rel="icon" href="{% static 'img/bits-logo-160.png' %}" type="image/png">
+  <link rel="stylesheet" href="{% asset 'css/labels.css' %}">
+  <style>
+    /* This sheet's measurements (mm), from the chosen label layout */
+    :root { --cols: {{ layout.cols }}; --rows: {{ layout.rows }}; --lw: {{ layout.w }}mm; --lh: {{ layout.h }}mm;
+            --top: {{ layout.top }}mm; --left: {{ layout.left }}mm; --gx: {{ layout.gap_x }}mm; --gy: {{ layout.gap_y }}mm; }
+  </style>
+</head>
+<body class="{% if layout_key == 'plain' %}plain{% endif %}">
+  <header class="toolbar">
+    <a class="tb-back" href="{{ back }}">← Back</a>
+    <div class="tb-title"><strong>{{ title }}</strong>
+      <span>{{ count }} label{{ count|pluralize }} on {{ sheets|length }} sheet{{ sheets|length|pluralize }}{% if truncated %} (first {{ count }} only){% endif %}</span></div>
+    <form class="tb-form" method="get">
+      {% for k, v in hidden_params %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <label>Sheet
+        <select name="layout" onchange="this.form.submit()">
+          {% for key, l in layouts.items %}<option value="{{ key }}" {% if key == layout_key %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
+        </select></label>
+      <label title="Reuse a partly used sheet: start at this position">Start at
+        <select name="start" onchange="this.form.submit()">
+          {% for n in positions %}<option value="{{ n }}" {% if n == start %}selected{% endif %}>Label {{ n }}</option>{% endfor %}
+        </select></label>
+    </form>
+    <button type="button" class="tb-print" onclick="window.print()">Print</button>
+  </header>
+  <p class="tb-hint">Print at <strong>100% / actual size</strong> with margins set to <strong>none</strong>, on A4 paper or label sheets.</p>
+
+  <main>
+    {% for sheet in sheets %}
+    <section class="sheet" aria-label="Sheet {{ forloop.counter }}">
+      {% for c in sheet %}
+        {% if c %}
+        <div class="label">
+          <div class="lb-qr">{{ c.qr }}</div>
+          <div class="lb-text">
+            <div class="lb-org">BITS Pilani · {{ DEPARTMENT_SHORT }}</div>
+            <div class="lb-name">{{ c.unit.item.item_name }}</div>
+            {% if c.unit.serial_number %}<div class="lb-row">S/N <b>{{ c.unit.serial_number }}</b></div>{% endif %}
+            {% if c.unit.asset_tag %}<div class="lb-row">Tag <b>{{ c.unit.asset_tag }}</b></div>{% endif %}
+            <div class="lb-code">{{ c.code }}</div>
+          </div>
+          <div class="lb-stripe"></div>
+        </div>
+        {% else %}
+        <div class="label empty" aria-hidden="true"></div>
+        {% endif %}
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </main>
+</body>
+</html>

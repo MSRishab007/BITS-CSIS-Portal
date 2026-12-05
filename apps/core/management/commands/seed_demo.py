@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Role, User
 from apps.catalog.models import Category, FundingSource, ItemType, Vendor, Venue
-from apps.purchases.models import Asset, Purchase, PurchaseItem
+from apps.purchases.models import Asset, Purchase, PurchaseItem, UnitEvent
 
 DOMAIN = "pilani.bits-pilani.ac.in"
 # Fictional people: the demo and the public preview must never show real names.
@@ -173,6 +173,32 @@ class Command(BaseCommand):
             unit.administered_by = "CSIS Technical Staff"
             unit.rack, unit.rack_position = "Rack 9 (CSIS)", str(i + 2)
             unit.role = "Cluster master node" if i == 4 else "Cluster worker node"
-            unit.condition = Asset.Condition.REPAIR if i == 1 else Asset.Condition.WORKING
+            unit.condition = Asset.Condition.WORKING
             unit.save()
+        self._cluster_log(item, people)
         return 5
+
+    def _cluster_log(self, item, people):
+        """A believable history for the cluster nodes, so the unit log has something to show."""
+        today = timezone.localdate()
+        units = list(item.units.order_by("id"))
+        admin, hod = people["admin"], people[HOD]
+        log = [
+            # (unit index, kind, days ago, fields)
+            (0, UnitEvent.Kind.HANDOVER, 400, {"from_person": "Mr. Dev Prakash (lab staff)",
+                                              "to_person": "CSIS Technical Staff", "reference": "CSIS/OO/2025/031"}),
+            (0, UnitEvent.Kind.VERIFICATION, 240, {"summary": "Annual stock verification 2025–26"}),
+            (2, UnitEvent.Kind.REPAIR, 190, {"summary": "Memory errors on DIMM B2", "service_by": "Dell ProSupport",
+                                            "reference": "SR-1987766", "cost": Decimal("0"),
+                                            "resolved_on": today - datetime.timedelta(days=183),
+                                            "outcome": UnitEvent.Outcome.REPLACED,
+                                            "details": "DIMM replaced under warranty."}),
+            (4, UnitEvent.Kind.UPGRADE, 120, {"summary": "Added 2 × 1.92 TB NVMe for scratch space",
+                                             "service_by": "CSIS Technical Staff", "cost": Decimal("68400")}),
+            (1, UnitEvent.Kind.REPAIR, 9, {"summary": "PSU fan noisy; node shuts down under load",
+                                          "service_by": "Dell India", "reference": "SR-2041187"}),
+        ]
+        for index, kind, days, fields in log:
+            ev = UnitEvent.objects.create(unit=units[index], kind=kind, created_by=hod if index != 4 else admin,
+                                          date=today - datetime.timedelta(days=days), **fields)
+            ev.apply()

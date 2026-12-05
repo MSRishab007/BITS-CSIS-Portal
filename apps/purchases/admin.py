@@ -1,7 +1,7 @@
 from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import Asset, Purchase, PurchaseItem
+from .models import Asset, Purchase, PurchaseItem, UnitEvent
 
 
 class PurchaseItemInline(admin.StackedInline):
@@ -82,3 +82,12 @@ class AssetAdmin(SimpleHistoryAdmin):
     autocomplete_fields = ("venue",)
     raw_id_fields = ("item",)
     list_select_related = ("item", "venue")
+
+
+@admin.register(UnitEvent)
+class UnitEventAdmin(SimpleHistoryAdmin):
+    list_display = ("date", "kind", "unit", "summary", "created_by")
+    list_filter = ("kind", "date")
+    search_fields = ("summary", "details", "reference", "unit__serial_number", "to_person", "service_by")
+    raw_id_fields = ("unit",)
+    list_select_related = ("unit__item", "created_by")

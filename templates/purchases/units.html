@@ -60,7 +60,7 @@
         <tbody>
         {% for f in formset %}
           <tr x-data="{ del: {% if f.DELETE.value %}true{% else %}false{% endif %} }" :class="del && 'is-deleted'">
-            <td>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<span class="unit-num">{{ forloop.counter }}</span></td>
+            <td>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<a class="unit-num" href="{% url 'assets:unit' f.instance.pk %}" title="Open this unit's page and log">{{ forloop.counter }}</a></td>
             {% for name, width in grid_columns %}
             {% with bf=f|get_item:name %}
             <td class="{% if bf.errors %}has-error{% endif %}">

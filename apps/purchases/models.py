@@ -493,3 +493,154 @@ class Asset(TimeStampedModel):
             errors["last_verified_on"] = "Verification date can't be in the future."
         if errors:
             raise ValidationError(errors)
+
+
+# --------------------------------------------------------------------------
+# Unit log: things that happen to a unit after it's bought
+# --------------------------------------------------------------------------
+def event_upload_to(instance, filename):
+    """unit-docs/2026/3f2c…e1.pdf: random names, like bills."""
+    ext = os.path.splitext(filename)[1].lower()
+    return f"unit-docs/{timezone.now():%Y}/{uuid.uuid4().hex}{ext}"
+
+
+class UnitEvent(TimeStampedModel):
+    """One entry in a unit's log: a repair, a handover, a move, a check…
+
+    Saving an event also updates the unit where it should (see apply()):
+    a handover changes "administered by", a repair marks it under repair,
+    a disposal sets its status, and so on. The unit's own change history
+    records those updates too.
+    """
+
+    class Kind(models.TextChoices):
+        REPAIR = "REPAIR", "Repair / service"
+        HANDOVER = "HANDOVER", "Handover"
+        MOVE = "MOVE", "Moved"
+        VERIFICATION = "VERIFICATION", "Physical verification"
+        UPGRADE = "UPGRADE", "Upgrade / part change"
+        NOTE = "NOTE", "Note"
+        TRANSFER = "TRANSFER", "Transferred out"
+        DISPOSAL = "DISPOSAL", "Disposed / written off"
+
+    class Outcome(models.TextChoices):
+        FIXED = "FIXED", "Fixed"
+        REPLACED = "REPLACED", "Replaced by vendor"
+        NOT_REPAIRABLE = "NOT_REPAIRABLE", "Not repairable"
+
+    unit = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="events")
+    kind = models.CharField(max_length=14, choices=Kind.choices)
+    date = models.DateField(default=timezone.localdate, help_text="When it happened.")
+    summary = models.CharField(max_length=200, blank=True, help_text="One line, e.g. 'PSU failed, sent to Dell'.")
+    details = models.TextField(blank=True)
+    reference = models.CharField(
+        "reference no.", max_length=80, blank=True,
+        help_text="Service ticket, office order, approval or letter number.",
+    )
+    # Repairs
+    service_by = models.CharField("serviced by", max_length=120, blank=True, help_text="Vendor or technician.")
+    cost = models.DecimalField("cost (₹)", max_digits=12, decimal_places=2, null=True, blank=True,
+                               validators=[MinValueValidator(Decimal("0"))])
+    resolved_on = models.DateField(null=True, blank=True)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices, blank=True)
+    # Handover / transfer
+    from_person = models.CharField("from", max_length=120, blank=True)
+    to_person = models.CharField("to", max_length=120, blank=True)
+    # Move
+    to_venue = models.ForeignKey(Venue, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                 verbose_name="to venue")
+    to_rack = models.CharField("to rack", max_length=60, blank=True)
+    to_position = models.CharField("to position", max_length=20, blank=True)
+    # Verification
+    condition_found = models.CharField("condition found", max_length=12, choices=Asset.Condition.choices, blank=True)
+
+    attachment = models.FileField(upload_to=event_upload_to, blank=True, validators=[validate_bill_file],
+                                  help_text="Optional: service report, handover note, approval (PDF or image).")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+        indexes = [models.Index(fields=["unit", "-date"]), models.Index(fields=["kind"])]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} · {self.unit.label} · {self.date:%d %b %Y}"
+
+    @property
+    def is_open_repair(self) -> bool:
+        return self.kind == self.Kind.REPAIR and not self.resolved_on
+
+    @property
+    def headline(self) -> str:
+        """What the timeline shows in bold."""
+        k = self.Kind
+        if self.kind == k.HANDOVER:
+            return f"Handed over to {self.to_person}" if self.to_person else "Handover"
+        if self.kind == k.TRANSFER:
+            return f"Transferred to {self.to_person}" if self.to_person else "Transferred out"
+        if self.kind == k.MOVE:
+            where = " · ".join(x for x in [self.to_venue.name if self.to_venue_id else "", self.to_rack,
+                                           self.to_position] if x)
+            return f"Moved to {where}" if where else "Moved"
+        if self.kind == k.REPAIR:
+            return f"Repair · {self.get_outcome_display()}" if self.resolved_on else "Sent for repair"
+        return self.get_kind_display()
+
+    def clean(self):
+        super().clean()
+        k, errors = self.Kind, {}
+        today = timezone.localdate()
+        if self.date and self.date > today:
+            errors["date"] = "The date can't be in the future."
+        if self.kind in (k.HANDOVER, k.TRANSFER) and not self.to_person.strip():
+            errors["to_person"] = "Say who it went to."
+        if self.kind == k.MOVE and not (self.to_venue_id or self.to_rack or self.to_position):
+            errors["to_venue"] = "Give the new venue, rack or position."
+        if self.kind in (k.NOTE, k.UPGRADE) and not (self.summary.strip() or self.details.strip()):
+            errors["summary"] = "Write what happened."
+        if self.resolved_on:
+            if self.kind != k.REPAIR:
+                self.resolved_on = None
+            elif self.date and self.resolved_on < self.date:
+                errors["resolved_on"] = "It can't be resolved before it was reported."
+            elif not self.outcome:
+                errors["outcome"] = "Choose the outcome."
+        if errors:
+            raise ValidationError(errors)
+
+    def apply(self):
+        """Update the unit to match this event. Returns the fields changed."""
+        u, k = self.unit, self.Kind
+        changes = {}
+        if self.kind == k.HANDOVER:
+            changes["administered_by"] = self.to_person.strip()
+        elif self.kind == k.MOVE:
+            if self.to_venue_id:
+                changes["venue_id"] = self.to_venue_id
+            if self.to_rack:
+                changes["rack"] = self.to_rack
+            if self.to_position:
+                changes["rack_position"] = self.to_position
+        elif self.kind == k.VERIFICATION:
+            if not u.last_verified_on or self.date >= u.last_verified_on:
+                changes["last_verified_on"] = self.date
+            if self.condition_found:
+                changes["condition"] = self.condition_found
+        elif self.kind == k.REPAIR:
+            if not self.resolved_on:
+                changes["condition"] = Asset.Condition.REPAIR
+            else:
+                changes["condition"] = (Asset.Condition.NOT_WORKING if self.outcome == self.Outcome.NOT_REPAIRABLE
+                                        else Asset.Condition.WORKING)
+        elif self.kind == k.TRANSFER:
+            changes["status"] = Asset.Status.TRANSFERRED
+        elif self.kind == k.DISPOSAL:
+            changes["status"] = Asset.Status.DISPOSED
+        changed = {f: v for f, v in changes.items() if getattr(u, f) != v}
+        if changed:
+            for f, v in changed.items():
+                setattr(u, f, v)
+            u.save()
+        return changed

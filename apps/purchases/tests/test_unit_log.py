@@ -1,0 +1,169 @@
+"""Unit pages, the unit log (repairs, handovers, moves…), QR labels and the theme switch."""
+import datetime
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.purchases.models import Asset, UnitEvent
+
+from .test_units import UnitTestBase
+
+PDF = b"%PDF-1.4\n%test\n"
+
+
+class UnitPageTests(UnitTestBase):
+    def setUp(self):
+        self.item = self.make_item(quantity=2, serials=["8DX3LP3", "7DX3LP3"])
+        self.unit = self.item.units.order_by("id").first()
+        self.client.force_login(self.f1)
+
+    def test_unit_page_shows_details_qr_and_origin(self):
+        r = self.client.get(reverse("assets:unit", args=[self.unit.pk]))
+        self.assertContains(r, f"U-{self.unit.pk:05d}")
+        self.assertContains(r, "8DX3LP3")
+        self.assertContains(r, '<svg class="qr"')
+        self.assertContains(r, "Purchased · INV-1")
+        self.assertContains(r, "Unit 1 of 2")
+
+    def test_short_link_from_label(self):
+        r = self.client.get(f"/u/{self.unit.pk}/")
+        self.assertRedirects(r, reverse("assets:unit", args=[self.unit.pk]))
+        self.client.logout()
+        r = self.client.get(f"/u/{self.unit.pk}/")
+        self.assertIn("/accounts/login/", r["Location"])          # sign in first, then the unit
+
+    def test_others_units_are_hidden_and_read_only(self):
+        other = self.make_item(owner=self.f2, quantity=1, invoice="X-9").units.get()
+        self.assertEqual(self.client.get(reverse("assets:unit", args=[other.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("assets:verify", args=[other.pk])).status_code, 404)
+        self.client.force_login(self.hod)
+        self.assertEqual(self.client.get(reverse("assets:unit", args=[other.pk])).status_code, 200)
+
+    def log(self, **data):
+        data.setdefault("date", timezone.localdate().isoformat())
+        return self.client.post(reverse("assets:log", args=[self.unit.pk]), data)
+
+    def test_repair_marks_under_repair_and_closing_marks_working(self):
+        r = self.log(kind="REPAIR", summary="PSU failed", service_by="Dell", reference="SR-1", cost="")
+        self.assertRedirects(r, reverse("assets:unit", args=[self.unit.pk]))
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.condition, Asset.Condition.REPAIR)
+        event = UnitEvent.objects.get()
+        self.assertTrue(event.is_open_repair)
+        page = self.client.get(reverse("assets:unit", args=[self.unit.pk]))
+        self.assertContains(page, "Under repair since")
+        self.assertNotContains(page, "Condition Working → Under repair")   # shown under the event, not twice
+
+        r = self.client.post(reverse("assets:event_close", args=[event.pk]), {
+            "resolved_on": timezone.localdate().isoformat(), "outcome": "FIXED", "cost": "1500",
+            "service_by": "Dell", "reference": "SR-1", "details": "PSU replaced"})
+        self.assertRedirects(r, reverse("assets:unit", args=[self.unit.pk]))
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.condition, Asset.Condition.WORKING)
+        page = self.client.get(reverse("assets:unit", args=[self.unit.pk]))
+        self.assertContains(page, "Repair · Fixed")
+        self.assertContains(page, "₹1,500.00")
+
+    def test_not_repairable_marks_not_working(self):
+        self.log(kind="REPAIR", summary="Board dead")
+        event = UnitEvent.objects.get()
+        self.client.post(reverse("assets:event_close", args=[event.pk]), {
+            "resolved_on": timezone.localdate().isoformat(), "outcome": "NOT_REPAIRABLE"})
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.condition, Asset.Condition.NOT_WORKING)
+
+    def test_handover_move_transfer_disposal_update_the_unit(self):
+        self.unit.administered_by = "CSIS Technical Staff"
+        self.unit.save()
+        self.log(kind="HANDOVER", from_person="CSIS Technical Staff", to_person="Dr. Kabir Malhotra",
+                 reference="CSIS/OO/114")
+        self.log(kind="MOVE", to_venue_name="ADAPT Lab", to_rack="Rack 2", to_position="U14")
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.administered_by, "Dr. Kabir Malhotra")
+        self.assertEqual(self.unit.location, "ADAPT Lab · Rack 2 · U14")
+        page = self.client.get(reverse("assets:unit", args=[self.unit.pk]))
+        self.assertContains(page, "Handed over to Dr. Kabir Malhotra")
+        self.assertContains(page, "CSIS/OO/114")
+        self.log(kind="TRANSFER", to_person="EEE department")
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.status, Asset.Status.TRANSFERRED)
+        self.log(kind="DISPOSAL", summary="Written off", reference="WO/2026/7")
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.status, Asset.Status.DISPOSED)
+
+    def test_validation(self):
+        r = self.log(kind="HANDOVER", to_person="")
+        self.assertContains(r, "Say who it went to.")
+        r = self.log(kind="MOVE")
+        self.assertContains(r, "Give the new venue, rack or position.")
+        r = self.log(kind="NOTE", date=(timezone.localdate() + datetime.timedelta(days=2)).isoformat(), summary="x")
+        self.assertContains(r, "can&#x27;t be in the future")
+        self.assertFalse(UnitEvent.objects.exists())
+
+    def test_fields_of_other_kinds_are_ignored(self):
+        self.log(kind="NOTE", summary="Fan cleaned", to_person="Someone", to_rack="R9")
+        event = UnitEvent.objects.get()
+        self.assertEqual((event.to_person, event.to_rack), ("", ""))
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.rack, "")
+
+    def test_one_tap_verify(self):
+        r = self.client.post(reverse("assets:verify", args=[self.unit.pk]), {"condition": "NOT_WORKING"})
+        self.assertRedirects(r, reverse("assets:unit", args=[self.unit.pk]))
+        self.unit.refresh_from_db()
+        self.assertEqual(self.unit.last_verified_on, timezone.localdate())
+        self.assertEqual(self.unit.condition, Asset.Condition.NOT_WORKING)
+
+    @override_settings(MEDIA_ROOT="/tmp/portal-test-media")
+    def test_attachment_is_private(self):
+        r = self.client.post(reverse("assets:log", args=[self.unit.pk]), {
+            "kind": "NOTE", "date": timezone.localdate().isoformat(), "summary": "Service report",
+            "attachment": SimpleUploadedFile("report.pdf", PDF, content_type="application/pdf")})
+        self.assertEqual(r.status_code, 302)
+        event = UnitEvent.objects.get()
+        url = reverse("assets:event_file", args=[event.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(self.f2)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class LabelTests(UnitTestBase):
+    def setUp(self):
+        self.item = self.make_item(quantity=3, serials=["A1", "A2", "A3"])
+        self.client.force_login(self.f1)
+
+    def test_labels_for_an_item_and_start_position(self):
+        r = self.client.get(reverse("assets:labels"), {"item": self.item.pk, "start": 5})
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertEqual(html.count('class="label"'), 3)
+        self.assertEqual(html.count('class="label empty"'), 4)       # positions 1–4 left blank on a used sheet
+        for unit in self.item.units.all():
+            self.assertIn(f"U-{unit.pk:05d}", html)
+
+    @override_settings(PORTAL_BASE_URL="https://assets.example.edu")
+    def test_qr_points_at_the_portal_address(self):
+        unit = self.item.units.first()
+        from apps.purchases.unit_views import unit_url
+        self.assertEqual(unit_url(None, unit), f"https://assets.example.edu/u/{unit.pk}/")
+
+    def test_labels_from_register_filters_and_layouts(self):
+        r = self.client.get(reverse("assets:labels"), {"q": "A2", "layout": "l7159"})
+        self.assertContains(r, "24 per sheet")
+        self.assertEqual(r.content.decode().count('class="label"'), 1)
+
+    def test_nothing_to_label(self):
+        self.assertEqual(self.client.get(reverse("assets:labels"), {"q": "nope"}).status_code, 404)
+
+
+class ThemeTests(UnitTestBase):
+    def test_theme_is_set_before_paint_and_switch_is_present(self):
+        r = self.client.get(reverse("accounts:login"))
+        html = r.content.decode()
+        self.assertIn('document.documentElement.dataset.theme = t', html)
+        self.assertLess(html.index("dataset.theme"), html.index("css/app.css"))   # before the stylesheet
+        self.assertIn("theme-toggle-corner", html)
+        self.client.force_login(self.f1)
+        self.assertContains(self.client.get(reverse("core:home")), 'role="switch"')

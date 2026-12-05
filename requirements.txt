@@ -8,3 +8,5 @@ django-simple-history>=3.7,<4
 openpyxl>=3.1,<4
 # Serves static files where there's no Nginx in front (Render demo).
 whitenoise>=6.7,<7
+# QR codes on printable unit labels.
+segno>=1.6,<2

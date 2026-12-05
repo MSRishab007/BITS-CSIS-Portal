@@ -136,3 +136,15 @@ def asset(path):
             cached = (mtime, hashlib.sha1(f.read()).hexdigest()[:8])
         _ASSET_VERSIONS[found] = cached
     return f"{url}?v={cached[1]}"
+
+
+@register.filter
+def split(value, sep=" "):
+    """'a b c'|split -> ['a', 'b', 'c']"""
+    return str(value).split(sep)
+
+
+@register.filter
+def field_kinds(form, name):
+    """Kinds of unit event that use a field (UnitEventForm.field_kinds)."""
+    return form.field_kinds(name)

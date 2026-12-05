@@ -28,7 +28,7 @@ from apps.accounts.models import User
 
 # Never follow these (they change data, download files or leave the portal).
 SKIP = re.compile(r"^/(admin/|accounts/logout|accounts/password|healthz|search/|static/|media/)"
-                  r"|/delete/|/toggle/|/reset|/bill/|export\.xlsx|template\.csv|/api/")
+                  r"|/delete/|/toggle/|/reset|/bill/|/file/|^/u/|/log/|/close/|export\.xlsx|template\.csv|/api/")
 MAX_PAGES = 3000
 MAX_VARIANTS_PER_PATH = 150  # different query strings of one page (filters, drill-downs, pages)
 HREF = re.compile(r"""(?<![:\w@.-])(?P<attr>(?:href|action|data-url|hx-get))=(?P<q>["'])(?P<url>[^"'<>]*)(?P=q)""")
@@ -182,7 +182,7 @@ class Command(BaseCommand):
                                                                f"{p.purchase_date:%d %b %Y}" if p.purchase_date else ""] if x),
                                 "url": url})
         for u in Asset.objects.visible_to(viewer).select_related("item", "venue"):
-            url = mapping.get(reverse("purchases:units", args=[u.item.purchase_id, u.item_id]))
+            url = mapping.get(reverse("assets:unit", args=[u.pk]))
             if url:
                 entries.append({"group": "Units", "icon": "server", "label": u.label,
                                 "sub": " · ".join(x for x in [u.item.item_name, u.ip_address, u.location] if x),

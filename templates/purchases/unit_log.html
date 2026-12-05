@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load portal_tags %}
+{% block title %}Log event · {{ code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'assets:unit' unit.pk %}">{{ code }}</a> · {{ unit.item.item_name }}</div>
+    <h1>Log an event</h1>
+    <p>It's added to the unit's log. Where it applies, the unit's details are updated too.</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" novalidate x-data="{ kind: '{{ form.kind.value|default:'NOTE' }}', submitting: false }" @submit="submitting = true">
+  {% csrf_token %}
+  {% if form.errors %}<div class="form-errors">Please fix the highlighted fields.</div>{% endif %}
+  <section class="card">
+    <div class="kind-grid" role="radiogroup" aria-label="What happened">
+      {% for radio in form.kind %}
+      <label class="kind-option">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="kind-effect small" aria-live="polite">
+      <span x-show="kind === 'REPAIR'">Marks the unit <strong>under repair</strong> until you close the repair.</span>
+      <span x-show="kind === 'HANDOVER'" x-cloak>Sets <strong>administered by</strong> to the new person.</span>
+      <span x-show="kind === 'MOVE'" x-cloak>Updates the unit's <strong>venue, rack and position</strong>.</span>
+      <span x-show="kind === 'VERIFICATION'" x-cloak>Sets <strong>last verified</strong> to this date.</span>
+      <span x-show="kind === 'TRANSFER'" x-cloak>Sets the status to <strong>transferred out</strong>.</span>
+      <span x-show="kind === 'DISPOSAL'" x-cloak>Sets the status to <strong>disposed / written off</strong>.</span>
+      <span x-show="kind === 'NOTE' || kind === 'UPGRADE'" x-cloak>Only adds an entry to the log.</span>
+    </p>
+    <div class="grid grid-3" style="margin-top:16px">
+      {% include "partials/field.html" with field=form.date %}
+      {% include "partials/field.html" with field=form.summary class="span-2" %}
+      {% for name in "service_by cost from_person to_person to_venue_name to_rack to_position condition_found"|split %}
+        {% with bf=form|get_item:name %}
+        <div x-show="'{{ form|field_kinds:name }}'.split(' ').includes(kind)" x-cloak>{% include "partials/field.html" with field=bf %}</div>
+        {% endwith %}
+      {% endfor %}
+      {% include "partials/field.html" with field=form.reference %}
+      {% include "partials/field.html" with field=form.details class="span-all" %}
+      {% include "partials/field.html" with field=form.attachment class="span-2" %}
+    </div>
+  </section>
+  <datalist id="venue-options">{% for v in venues %}<option value="{{ v }}">{% endfor %}</datalist>
+  <datalist id="people-options">{% for p in people %}<option value="{{ p }}">{% endfor %}</datalist>
+  <div class="save-bar">
+    <div class="totals"><span>For <strong>{{ code }}</strong>{% if unit.serial_number %} · S/N {{ unit.serial_number }}{% endif %}</span></div>
+    <div class="actions">
+      <a class="btn btn-ghost" href="{% url 'assets:unit' unit.pk %}">Cancel</a>
+      <button type="submit" class="btn btn-primary" :disabled="submitting">{% include "partials/icon.html" with name="check" %} <span x-text="submitting ? 'Saving…' : 'Save to log'">Save to log</span></button>
+    </div>
+  </div>
+</form>
+{% endblock %}

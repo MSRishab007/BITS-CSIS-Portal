@@ -1,0 +1,60 @@
+/* Printable QR label sheets (purchases/labels.html).
+   On screen: a toolbar and a preview of each A4 sheet.
+   On paper: only the sheets, at exact millimetre sizes. */
+@font-face { font-family: "Geist"; src: url("../vendor/geist/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url("../vendor/geist/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+:root { --navy: #101040; --tri: linear-gradient(90deg, #f4ac34 0 33.3%, #70c0e8 33.3% 66.6%, #e83c28 66.6%); }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Geist", system-ui, sans-serif; background: #eceef1; color: #111; }
+
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 12px 24px; background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); border-bottom: 1px solid #dcdfe4; }
+.toolbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tri); }
+.tb-back { color: #0b7cad; text-decoration: none; font-weight: 550; font-size: .9rem; }
+.tb-title { display: grid; line-height: 1.25; }
+.tb-title span { font-size: .8rem; color: #6b7280; }
+.tb-form { display: flex; gap: 14px; margin-left: auto; flex-wrap: wrap; }
+.tb-form label { display: grid; gap: 2px; font-size: .72rem; font-weight: 600; color: #6b7280; }
+.tb-form select { height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid #cfd3da; font: inherit; font-size: .84rem; color: #111; background: #fff; }
+.tb-print { height: 38px; padding: 0 20px; border: 0; border-radius: 10px; background: #0b7cad; color: #fff; font: inherit;
+  font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px -4px rgba(11, 124, 173, .6); transition: transform .15s, box-shadow .2s; }
+.tb-print:hover { transform: translateY(-1px); box-shadow: 0 8px 20px -6px rgba(11, 124, 173, .7); }
+.tb-hint { margin: 14px auto 0; text-align: center; font-size: .82rem; color: #6b7280; }
+
+main { display: grid; justify-content: center; gap: 28px; padding: 18px 24px 60px; }
+.sheet { width: 210mm; height: 297mm; background: #fff; box-shadow: 0 10px 40px -10px rgba(0, 0, 0, .25);
+  padding: var(--top) 0 0 var(--left); display: grid; align-content: start;
+  grid-template-columns: repeat(var(--cols), var(--lw)); grid-auto-rows: var(--lh); column-gap: var(--gx); row-gap: var(--gy);
+  animation: sheet-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.sheet:nth-child(2) { animation-delay: .06s; } .sheet:nth-child(3) { animation-delay: .12s; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* One label */
+.label { position: relative; overflow: hidden; display: flex; align-items: center; gap: 2.4mm; padding: 2.6mm 3mm 3.4mm;
+  border-radius: 2.5mm; outline: .2mm dashed #d5d9df; outline-offset: -.1mm; }
+.label.empty { outline-color: #eef0f3; }
+.lb-qr { flex: none; width: calc(var(--lh) - 9mm); height: calc(var(--lh) - 9mm); }
+.lb-qr svg { display: block; width: 100%; height: 100%; }
+.lb-text { min-width: 0; display: grid; gap: .5mm; }
+.lb-org { font-size: 5.2pt; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5b6170; }
+.lb-name { font-size: 7.4pt; font-weight: 650; line-height: 1.15; color: #111;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lb-row { font-size: 6.2pt; color: #3b404c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-row b { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 600; color: #111; }
+.lb-code { margin-top: .6mm; font-family: "Geist Mono", ui-monospace, monospace; font-size: 10.5pt; font-weight: 700; letter-spacing: -.02em; color: var(--navy); }
+.lb-stripe { position: absolute; left: 3mm; right: 3mm; bottom: 1.6mm; height: .8mm; border-radius: 1mm; background: var(--tri); }
+
+/* Plain paper: visible cut lines instead of label edges */
+body.plain .label { border-radius: 0; outline: .2mm dashed #9aa1ac; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .toolbar, .tb-hint { display: none; }
+  main { display: block; padding: 0; }
+  .sheet { box-shadow: none; animation: none; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .label { outline: none; }
+  .label.empty { visibility: hidden; }
+  body.plain .label { outline: .2mm dashed #9aa1ac; }
+}

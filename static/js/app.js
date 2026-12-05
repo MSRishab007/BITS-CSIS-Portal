@@ -411,15 +411,65 @@
     a.click();
   };
 
+  // ---------------------------------------------------------------- theme (light / dark)
+  // The page starts in the saved theme, or the computer's (script in <head>).
+  // The switch saves a choice and reveals the new theme in a circle that
+  // spreads from the switch itself.
+  const root = document.documentElement;
+  function syncThemeSwitches() {
+    const dark = root.dataset.theme === "dark";
+    document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
+      b.setAttribute("aria-checked", dark ? "true" : "false");
+      b.title = dark ? "Switch to light mode" : "Switch to dark mode";
+    });
+  }
+  function setTheme(next, from) {
+    const apply = () => {
+      root.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch (e) { /* storage off */ }
+      syncThemeSwitches();
+    };
+    if (reduceMotion || !document.startViewTransition || !from) {
+      root.classList.add("theme-fade");
+      apply();
+      setTimeout(() => root.classList.remove("theme-fade"), 400);
+      return;
+    }
+    const r = from.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.classList.add("theme-switching");
+    const t = document.startViewTransition(apply);
+    t.ready.then(() => {
+      root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+                   { duration: 700, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+    }).catch(() => {});
+    t.finished.finally(() => root.classList.remove("theme-switching"));
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-theme-toggle]");
+    if (!b) return;
+    setTheme(root.dataset.theme === "dark" ? "light" : "dark", b);
+  });
+  // Follow the computer's setting until a choice has been made here.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem("theme"); } catch (err) { /* storage off */ }
+    if (!saved) { root.dataset.theme = e.matches ? "dark" : "light"; syncThemeSwitches(); }
+  });
+  document.addEventListener("DOMContentLoaded", syncThemeSwitches);
+  document.addEventListener("htmx:afterSettle", syncThemeSwitches);
+
   // ---------------------------------------------------------------- logo flip
   // One coin-flip per hover; it completes even if the pointer leaves early.
   document.addEventListener("pointerover", (e) => {
-    const brand = e.target.closest(".brand");
+    const brand = e.target.closest(".brand, .auth-logo");
     if (!brand || reduceMotion || brand.contains(e.relatedTarget)) return;
-    const logo = brand.querySelector(".brand-logo");
+    const logo = brand.matches(".auth-logo") ? brand : brand.querySelector(".brand-logo");
     if (!logo || logo.classList.contains("spin")) return;
     logo.classList.add("spin");
-    logo.addEventListener("animationend", () => logo.classList.remove("spin"), { once: true });
+    // "settled" stops the sign-in logo's entrance animation replaying afterwards.
+    logo.addEventListener("animationend", () => logo.classList.replace("spin", "settled"), { once: true });
   });
 
   // ---------------------------------------------------------------- button ripple

@@ -1,0 +1,12 @@
+{% comment %}
+Day/night switch for the colour theme. Day: the BITS-yellow sun on a light-blue
+sky with clouds. Night: the sun turns into a moon as it rolls across, stars
+come out and the clouds drift away. The look follows <html data-theme>, so
+every copy of the switch stays in step; app.js handles the click.
+{% endcomment %}
+<button type="button" class="theme-toggle{% if class %} {{ class }}{% endif %}" role="switch" aria-checked="false"
+        aria-label="Dark mode" data-theme-toggle>
+  <span class="tt-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  <span class="tt-clouds" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="tt-knob" aria-hidden="true"><i></i><i></i><i></i></span>
+</button>

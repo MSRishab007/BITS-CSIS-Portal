@@ -63,6 +63,7 @@
         <span><span class="muted small">Amount</span> <strong class="num">{{ it.amount|rupees }}</strong></span>
         {% if it.warranty_end_date %}<span class="badge {{ it.warranty_state|warranty_class }}" title="Warranty">{{ it.warranty_type|default:"Warranty" }} {% if it.warranty_state == "expired" %}ended{% else %}until{% endif %} {{ it.warranty_end_date|date:"d M Y" }}</span>
         {% else %}<span class="badge">No warranty date</span>{% endif %}
+        <a class="btn btn-sm" hx-boost="false" href="{% url 'assets:labels' %}?item={{ it.pk }}" title="Print QR labels for these units">{% include "partials/icon.html" with name="file" %} Labels</a>
         <a class="btn btn-sm" href="{% url 'purchases:units' purchase.pk it.pk %}">{% if can_edit %}{% include "partials/icon.html" with name="edit" %} Edit units{% else %}Units{% endif %}</a>
       </div>
     </div>
@@ -82,7 +83,7 @@
         {% for u in it.units.all %}
           <tr style="--i: {{ forloop.counter0 }}" {% if forloop.counter > 6 %}x-show="all" x-cloak x-transition.opacity.duration.250ms{% endif %} class="{% if u.status == 'DISPOSED' or u.status == 'TRANSFERRED' %}row-faded{% endif %}">
             <td class="muted num">{{ forloop.counter }}</td>
-            <td><span class="mono">{{ u.serial_number|default:"—" }}</span>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>
+            <td><a class="mono" href="{% url 'assets:unit' u.pk %}">{% if u.serial_number %}{{ u.serial_number }}{% else %}Unit {{ forloop.counter }}{% endif %}</a>{% if u.asset_tag %}<div class="small muted">Tag {{ u.asset_tag }}</div>{% endif %}</td>
             <td>{% if u.hostname %}<div>{{ u.hostname }}</div>{% endif %}{% if u.ip_address %}<div class="small mono muted">{{ u.ip_address }}</div>{% endif %}{% if not u.hostname and not u.ip_address %}<span class="muted">—</span>{% endif %}</td>
             <td>{{ u.operating_system|default:"—" }}</td>
             <td>{{ u.administered_by|default:"—" }}</td>

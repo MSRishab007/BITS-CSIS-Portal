@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load portal_tags %}
+{% block title %}{{ code }} · {{ item.item_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{{ item.category.name }} › {{ item.item_type.name }} · Unit {{ position.0 }} of {{ position.1 }}</div>
+    <h1>{{ item.item_name }}</h1>
+    <p><span class="mono unit-code">{{ code }}</span>{% if unit.serial_number %} · S/N <span class="mono">{{ unit.serial_number }}</span>{% endif %}{% if unit.asset_tag %} · Tag {{ unit.asset_tag }}{% endif %}</p>
+  </div>
+  <div class="actions">
+    <span class="unit-pager">
+      {% if prev_id %}<a class="btn btn-sm btn-icon" href="{% url 'assets:unit' prev_id %}" aria-label="Previous unit of this item" title="Previous unit">{% include "partials/icon.html" with name="arrow-right" %}</a>{% endif %}
+      {% if next_id %}<a class="btn btn-sm btn-icon" href="{% url 'assets:unit' next_id %}" aria-label="Next unit of this item" title="Next unit">{% include "partials/icon.html" with name="arrow-right" %}</a>{% endif %}
+    </span>
+    <a class="btn" href="{% url 'purchases:units' purchase.pk item.pk %}">{% include "partials/icon.html" with name="edit" %} Edit details</a>
+    {% if can_edit %}
+    {% include "partials/menu_open.html" with menu_label="Log event" %}
+      {% for value, label in kinds %}
+        <a class="menu-item" href="{% url 'assets:log' unit.pk %}?kind={{ value }}">{{ label }}</a>
+        {% if value == "NOTE" %}<div class="menu-sep"></div>{% endif %}
+      {% endfor %}
+    {% include "partials/menu_close.html" %}
+    {% endif %}
+  </div>
+</div>
+
+{% if open_repair %}
+<div class="alert alert-warning alert-icon unit-alert" role="status">{% include "partials/icon.html" with name="settings" %}
+  <div><strong>Under repair since {{ open_repair.date|date:"d M Y" }}</strong>{% if open_repair.summary %} · {{ open_repair.summary }}{% endif %}
+    {% if open_repair.service_by %}<div class="small">With {{ open_repair.service_by }}{% if open_repair.reference %} · ref. {{ open_repair.reference }}{% endif %}</div>{% endif %}</div>
+  {% if can_edit %}<a class="btn btn-sm" href="{% url 'assets:event_close' open_repair.pk %}">{% include "partials/icon.html" with name="check" %} Close repair</a>{% endif %}
+</div>
+{% endif %}
+
+<div class="unit-layout">
+  <div class="unit-main">
+    {% if can_edit %}
+    <section class="card quick-actions">
+      <form method="post" action="{% url 'assets:verify' unit.pk %}" class="qa-verify">
+        {% csrf_token %}
+        <button type="submit" class="qa qa-primary">{% include "partials/icon.html" with name="shield" %}
+          <span><strong>Mark verified today</strong><small>{% if unit.last_verified_on %}Last {{ unit.last_verified_on|date:"d M Y" }}{% else %}Never verified{% endif %}</small></span></button>
+      </form>
+      {% if not open_repair %}
+      <a class="qa" href="{% url 'assets:log' unit.pk %}?kind=REPAIR">{% include "partials/icon.html" with name="settings" %}<span><strong>Report a repair</strong><small>Marks it under repair</small></span></a>
+      {% endif %}
+      <a class="qa" href="{% url 'assets:log' unit.pk %}?kind=HANDOVER">{% include "partials/icon.html" with name="users" %}<span><strong>Hand over</strong><small>{{ unit.administered_by|default:"Nobody recorded" }}</small></span></a>
+      <a class="qa" href="{% url 'assets:log' unit.pk %}?kind=MOVE">{% include "partials/icon.html" with name="arrow-right" %}<span><strong>Move</strong><small>{{ unit.venue.name|default:"No venue" }}</small></span></a>
+      <a class="qa" href="{% url 'assets:log' unit.pk %}?kind=NOTE">{% include "partials/icon.html" with name="file" %}<span><strong>Add a note</strong><small>Anything worth keeping</small></span></a>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-head"><h2>Details</h2>
+        <span class="badge {{ unit.condition|condition_class }}">{{ unit.get_condition_display }}</span></div>
+      <dl class="meta unit-facts">
+        <div><dt>Status</dt><dd>{{ unit.get_status_display }}</dd></div>
+        <div><dt>Administered by</dt><dd>{{ unit.administered_by|default:"—" }}</dd></div>
+        <div><dt>Location</dt><dd>{{ unit.location|default:"—" }}</dd></div>
+        <div><dt>Role</dt><dd>{{ unit.role|default:"—" }}</dd></div>
+        <div><dt>Hostname</dt><dd>{{ unit.hostname|default:"—" }}</dd></div>
+        <div><dt>IP address</dt><dd class="mono">{{ unit.ip_address|default:"—" }}</dd></div>
+        <div><dt>MAC address</dt><dd class="mono">{{ unit.mac_address|default:"—" }}</dd></div>
+        <div><dt>Installed OS</dt><dd>{{ unit.operating_system|default:"—" }}</dd></div>
+        <div><dt>Last verified</dt><dd>{{ unit.last_verified_on|date:"d M Y"|default:"Never" }}</dd></div>
+        <div><dt>Warranty</dt><dd>{% if item.warranty_end_date %}<span class="badge {{ item.warranty_state|warranty_class }}">{% if item.warranty_state == "expired" %}Ended{% else %}Until{% endif %} {{ item.warranty_end_date|date:"d M Y" }}</span>{% if item.warranty_type %}<div class="small muted">{{ item.warranty_type }}</div>{% endif %}{% else %}—{% endif %}</dd></div>
+        <div><dt>Purchased</dt><dd><a href="{% url 'purchases:detail' purchase.pk %}">{{ purchase.reference }}</a><div class="small muted">{{ purchase.owner.full_name }}{% if purchase.purchase_date %} · {{ purchase.purchase_date|date:"d M Y" }}{% endif %}</div></dd></div>
+        <div><dt>Repairs</dt><dd>{% if repair_cost %}₹{{ repair_cost|inr }} spent{% else %}—{% endif %}</dd></div>
+      </dl>
+      {% if item.spec_summary or item.specifications %}
+      <div class="spec-line" style="margin-top:16px">{% if item.spec_summary %}<span class="spec-chip">{% include "partials/icon.html" with name="box" %} {{ item.spec_summary }}</span>{% endif %}
+        {% if item.specifications %}<span class="small muted">{{ item.specifications }}</span>{% endif %}</div>
+      {% endif %}
+      {% if unit.remarks %}<p class="small" style="margin:14px 0 0"><span class="muted">Remarks:</span> {{ unit.remarks }}</p>{% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2>Unit log</h2><p>Everything that has happened to this unit, newest first.</p></div></div>
+      <ol class="unit-timeline">
+        {% for e in timeline %}
+        <li class="ut-entry tone-{{ e.kind }}" style="--i: {{ forloop.counter0 }}">
+          <span class="ut-dot">{% include "partials/icon.html" with name=e.icon %}</span>
+          <div class="ut-body">
+            <div class="ut-head"><strong>{{ e.title }}</strong>
+              <span class="ut-when">{{ e.when|date:"d M Y" }}{% if e.who %} · {{ e.who.full_name }}{% endif %}</span></div>
+            {% if e.summary %}<div class="ut-summary">{{ e.summary }}</div>{% endif %}
+            {% if e.event.details %}<div class="ut-details">{{ e.event.details|linebreaksbr }}</div>{% endif %}
+            {% if e.facts %}<div class="ut-facts">{% for k, v in e.facts %}<span><span class="muted">{{ k }}</span> {{ v }}</span>{% endfor %}</div>{% endif %}
+            {% if e.lines %}<ul class="ut-lines">{% for line in e.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+            {% if e.event.attachment %}<a class="ut-file" href="{% url 'assets:event_file' e.event.pk %}" target="_blank" hx-boost="false">{% include "partials/icon.html" with name="file" %} Attachment</a>{% endif %}
+            {% if e.event.is_open_repair and can_edit %}<a class="btn btn-sm ut-action" href="{% url 'assets:event_close' e.event.pk %}">{% include "partials/icon.html" with name="check" %} Close repair</a>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+
+  <aside class="unit-aside">
+    <section class="card qr-card">
+      <div class="qr-frame">{{ qr }}</div>
+      <div class="qr-code mono">{{ code }}</div>
+      <p class="small muted">Scan to open this page. Opens {{ scan_url }}</p>
+      <a class="btn btn-block" hx-boost="false" href="{% url 'assets:labels' %}?unit={{ unit.pk }}">{% include "partials/icon.html" with name="download" %} Print label</a>
+      <a class="btn btn-ghost btn-block btn-sm" hx-boost="false" href="{% url 'assets:labels' %}?item={{ item.pk }}">Labels for all {{ position.1 }} unit{{ position.1|pluralize }} of this item</a>
+    </section>
+  </aside>
+</div>
+{% endblock %}

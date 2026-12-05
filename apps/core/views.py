@@ -156,7 +156,7 @@ def search_api(request):
         sub = [u.item.item_name, u.ip_address, u.location]
         results.append({"group": "Units", "icon": "server", "label": u.label,
                         "sub": " · ".join(x for x in sub if x),
-                        "url": reverse("purchases:units", args=[u.item.purchase_id, u.item_id])})
+                        "url": reverse("assets:unit", args=[u.pk])})
 
     items = (PurchaseItem.objects.visible_to(user)
              .filter(Q(item_name__icontains=q) | Q(gpu_model__icontains=q) | Q(cpu__icontains=q))

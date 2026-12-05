@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if obj.pk %}{{ obj }}{% else %}Add {{ cfg.singular }}{% endif %}{% endblock %}
 {% block content %}
-{% url 'administration:lookups' kind as back_to %}{% include "partials/back.html" with to=back_to skip=1 %}
+{% url 'administration:lookups' kind as back_to %}{% include "partials/back.html" with to=back_to skip=1 to_label=cfg.title %}
 <div class="page-head">
   <div><div class="eyebrow">{{ cfg.title }}</div>
     <h1>{% if obj.pk %}{% if kind == "fields" %}{{ obj.label }}{% else %}{{ obj.name }}{% endif %}{% else %}Add {{ cfg.singular }}{% endif %}</h1>

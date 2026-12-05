@@ -853,14 +853,15 @@ a.hbar-label:hover { color: var(--accent-text); }
    server lights blink, list lines redraw…). Parts are classed a-* in icon.html. */
 svg.i * { transform-box: fill-box; transform-origin: center; }
 svg.i, svg.i * { transition: transform .3s var(--snap); }
-svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw) { stroke-dasharray: 24; stroke-dashoffset: 0; }
+svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw, .a-line, .a-done) { stroke-dasharray: 24; stroke-dashoffset: 0; }
 .i-home .a-door, .i-chart [class^="a-b"] { transform-origin: bottom; }
 .i-chart [class^="a-b"] { transform-origin: 50% 100%; }
 .i-trash .a-lid { transform-origin: 0% 100%; }
 .i-clock .a-hand { transform-origin: 0% 0%; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-x, .cmdk-item.active .i-x { transform: rotate(90deg); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-external .a-out, .cmdk-item.active .i-external .a-out { transform: translate(2px, -2px); }
-:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-edit .a-pen, .cmdk-item.active .i-edit .a-pen { animation: ic-write .7s var(--ease); }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-edit .a-pen, .cmdk-item.active .i-edit .a-pen { animation: ic-write .8s var(--ease) infinite; }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-edit .a-line, .cmdk-item.active .i-edit .a-line { animation: ic-write-line 1.6s var(--ease) infinite both; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-search .a-glass, .cmdk-item.active .i-search .a-glass { animation: ic-search .8s var(--ease); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-settings .a-gear, .cmdk-item.active .i-settings .a-gear { transform: rotate(90deg); transition-duration: .7s; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-key .a-key, .cmdk-item.active .i-key .a-key { animation: ic-turn .6s var(--ease); }
@@ -884,15 +885,15 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw) { stroke-dasharray: 24
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-server .a-led2, .cmdk-item.active .i-server .a-led2 { animation: ic-led .8s steps(2) .4s infinite; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-server :is(.a-row1, .a-row2), .cmdk-item.active .i-server :is(.a-row1, .a-row2) { animation: ic-redraw .6s var(--ease) both; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-server .a-row2, .cmdk-item.active .i-server .a-row2 { animation-delay: .1s; }
-:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) :is(.i-file, .i-receipt) :is(.a-row1, .a-row2), .cmdk-item.active :is(.i-file, .i-receipt) :is(.a-row1, .a-row2) { animation: ic-redraw .5s var(--ease) both; }
-:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) :is(.i-file, .i-receipt) .a-row2, .cmdk-item.active :is(.i-file, .i-receipt) .a-row2 { animation-delay: .1s; }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) :is(.i-file, .i-receipt) :is(.a-row1, .a-row2), .cmdk-item.active :is(.i-file, .i-receipt) :is(.a-row1, .a-row2) { animation: ic-write-line 1.6s var(--ease) infinite both; }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) :is(.i-file, .i-receipt) .a-row2, .cmdk-item.active :is(.i-file, .i-receipt) .a-row2 { animation-delay: .35s; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-file .a-fold, .cmdk-item.active .i-file .a-fold { transform: translate(-1px, 1px); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-receipt, .cmdk-item.active .i-receipt { transform: translateY(-2px); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-users .a-back, .cmdk-item.active .i-users .a-back { transform: translateX(2px); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-users .a-front, .cmdk-item.active .i-users .a-front { animation: ic-hop .45s var(--snap); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) :is(.i-check, .i-shield) .a-draw, .cmdk-item.active :is(.i-check, .i-shield) .a-draw { animation: ic-draw .45s var(--ease) both; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-box, .cmdk-item.active .i-box { animation: ic-hop .5s var(--snap); }
-:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) :is(.i-download, .i-fill-down) .a-drop, .cmdk-item.active :is(.i-download, .i-fill-down) .a-drop { animation: ic-drop .7s var(--ease); }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-fill-down .a-drop, .cmdk-item.active .i-fill-down .a-drop { animation: ic-drop .7s var(--ease); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-upload .a-lift, .cmdk-item.active .i-upload .a-lift { animation: ic-lift .7s var(--ease); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-trash .a-lid, .cmdk-item.active .i-trash .a-lid { transform: translate(-1px, -2px) rotate(-12deg); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-eye .a-blink, .cmdk-item.active .i-eye .a-blink { animation: ic-blink .5s var(--ease); }
@@ -905,6 +906,8 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw) { stroke-dasharray: 24
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-dots .a-d2, .cmdk-item.active .i-dots .a-d2 { animation-delay: .08s; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-dots .a-d3, .cmdk-item.active .i-dots .a-d3 { animation-delay: .16s; }
 @keyframes ic-redraw { from { stroke-dashoffset: 24; } }
+/* continuous writing: the line is written, held, then fades for the next pass */
+@keyframes ic-write-line { 0% { stroke-dashoffset: 24; opacity: 1; } 45%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes ic-draw { from { stroke-dashoffset: 24; } }
 @keyframes ic-pop { 0% { transform: scale(1); } 50% { transform: scale(1.4); } 100% { transform: scale(1); } }
 @keyframes ic-bars { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.45); } }
@@ -964,8 +967,7 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw) { stroke-dasharray: 24
    but it must still flip again on the next hover. */
 .auth-logo.settled:not(.spin) { animation: none; }
 @keyframes logo-flip { from { rotate: y 0deg; } to { rotate: y 360deg; } }
-/* For Flat Spin */
-/* @keyframes logo-flip { from { rotate: 0deg; } to { rotate: 360deg; } } */
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .tilt { transform: none !important; }
@@ -1281,7 +1283,7 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
   box-shadow: 0 0 12px 2px rgba(112, 192, 232, .55); opacity: 0; animation: qr-scan 1.4s .35s var(--ease) both; }
 @keyframes qr-scan { 0% { opacity: 0; top: 10px; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; top: calc(100% - 12px); } }
 .qr-code { font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; }
-.qr-card p { margin: 0; word-break: break-all; }
+.qr-card p { margin: 0; overflow-wrap: anywhere; }
 .btn-block { width: 100%; justify-content: center; }
 
 /* Timeline */
@@ -1347,18 +1349,18 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 @keyframes badge-sweep { 0%, 100% { top: 12px; opacity: 0; } 15%, 85% { opacity: 1; } 50% { top: 32px; } }
 
 /* Segmented control with a sliding pill */
-.seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: var(--surface-3); }
-.seg button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px;
+.scan-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 12px; background: var(--surface-3); }
+.scan-seg button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px;
   border: 0; background: none; border-radius: 9px; font: inherit; font-weight: 550; color: var(--muted); cursor: pointer; transition: color .25s; }
-.seg button[aria-selected="true"] { color: var(--text); }
-.seg button:focus-visible { outline: none; box-shadow: var(--ring); }
-.seg-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 9px; background: var(--surface);
+.scan-seg button[aria-selected="true"] { color: var(--text); }
+.scan-seg button:focus-visible { outline: none; box-shadow: var(--ring); }
+.scan-seg-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 9px; background: var(--surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 2px 8px rgba(0, 0, 0, .06); translate: calc(var(--seg, 0) * 100%) 0;
   transition: translate .42s var(--snap); }
 
 /* Stage: camera viewfinder or photo drop zone, same box */
 .scan-stage { position: relative; aspect-ratio: 4 / 3; }
-.viewfinder, .dropzone { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; animation: stage-in .45s var(--ease) both; }
+.viewfinder, .scan-drop { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; animation: stage-in .45s var(--ease) both; }
 @keyframes stage-in { from { opacity: 0; scale: .97; } }
 .viewfinder { background: #07070b; color: #fff; }
 .viewfinder video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1395,25 +1397,25 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 .viewfinder:has(.vf-error:not([style*="none"])) .vf-window { display: none; }
 
-.dropzone { display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 24px; cursor: pointer;
+.scan-drop { display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 24px; cursor: pointer;
   border: 2px dashed var(--line-strong); background: radial-gradient(400px 220px at 50% 0%, var(--accent-soft), transparent 70%), var(--surface-2);
   transition: border-color .25s, background-color .25s, scale .3s var(--snap); }
-.dropzone:hover { border-color: var(--accent); }
-.dropzone:focus-within { box-shadow: var(--ring); }
-.dropzone.drag { border-color: var(--accent); border-style: solid; scale: 1.015; background-color: var(--accent-soft); }
+.scan-drop:hover { border-color: var(--accent); }
+.scan-drop:focus-within { box-shadow: var(--ring); }
+.scan-drop.drag { border-color: var(--accent); border-style: solid; scale: 1.015; background-color: var(--accent-soft); }
 .dz-art { position: relative; color: var(--text); opacity: .85; margin-bottom: 6px; transition: translate .35s var(--snap); }
 .dz-art .dz-hole { fill: var(--surface-2); }
 .dz-arrow { position: absolute; right: -14px; bottom: -10px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
   background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--accent) 60%, transparent); }
 .dz-arrow svg { width: 16px; height: 16px; }
-.dropzone:hover .dz-art, .dropzone.drag .dz-art { translate: 0 -4px; }
-.dropzone:hover .dz-arrow svg, .dropzone.drag .dz-arrow svg { animation: nudge-up .7s var(--ease) infinite alternate; }
+.scan-drop:hover .dz-art, .scan-drop.drag .dz-art { translate: 0 -4px; }
+.scan-drop:hover .dz-arrow svg, .scan-drop.drag .dz-arrow svg { animation: nudge-up .7s var(--ease) infinite alternate; }
 @keyframes nudge-up { to { translate: 0 -3px; } }
 .dz-title { font-size: 1rem; }
 .dz-sub u { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .dz-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #07070b; animation: stage-in .35s var(--ease) both; }
-.dropzone.has-photo > :not(.dz-photo, .dz-sweep, input) { display: none; }
-.dropzone.has-photo { border-style: solid; border-color: transparent; }
+.scan-drop.has-photo > :not(.dz-photo, .dz-sweep, input) { display: none; }
+.scan-drop.has-photo { border-style: solid; border-color: transparent; }
 .dz-sweep { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tri); opacity: 0; z-index: 1;
   box-shadow: 0 0 14px 3px rgba(112, 192, 232, .6); }
 .is-decoding .dz-sweep { animation: laser .95s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
@@ -1534,74 +1536,6 @@ kbd { font: 550 .74rem var(--mono, ui-monospace, monospace); padding: 1px 6px; b
 .auth-scan-link:hover > svg:last-child { translate: 3px 0; color: var(--accent); }
 
 /* ======================================================================
-   Back button
-   Rest: the three BITS dots in a ring. Hover: the dots fold into an arrow
-   (yellow and red become its head, blue its shaft) and the arrow tugs left.
-   Click: the arrow launches out to the left trailing three colour streaks,
-   the ring rewinds a full turn, the letters lean back, and the page slides
-   off to the right while the previous one comes in from the left.
-   ====================================================================== */
-.back-btn { --bk: 32px; display: inline-flex; align-items: center; gap: 10px; margin: -4px 0 12px -4px; padding: 4px 14px 4px 4px;
-  border-radius: 999px; color: var(--text-2); font-weight: 600; font-size: .88rem; position: relative; isolation: isolate;
-  transition: color .25s, background-color .25s, box-shadow .25s; }
-.back-btn:hover { text-decoration: none; color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
-.back-btn:focus-visible { outline: none; box-shadow: var(--ring); }
-.bk-icon { position: relative; width: var(--bk); height: var(--bk); flex: none; border-radius: 50%; background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line); transition: box-shadow .3s, scale .3s var(--snap); }
-.back-btn:hover .bk-icon { box-shadow: 0 0 0 1px transparent; }
-/* tri-colour ring, drawn as a conic gradient masked to a thin circle */
-.bk-ring { position: absolute; inset: -1.5px; border-radius: 50%; opacity: 0;
-  background: conic-gradient(from 0deg, var(--bits-yellow) 0 120deg, var(--bits-blue) 120deg 240deg, var(--bits-red) 240deg 360deg);
-  -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 2px), #000 calc(100% - 1.5px));
-          mask: radial-gradient(farthest-side, #0000 calc(100% - 2px), #000 calc(100% - 1.5px));
-  transition: opacity .3s, rotate .6s var(--ease); }
-.back-btn:hover .bk-ring { opacity: 1; rotate: -40deg; }
-
-/* The glyph: three dots (rest) that become an arrow (hover). 32px box, centre 16. */
-.bk-glyph { position: absolute; inset: 0; isolation: isolate; }
-.bk-glyph i { position: absolute; display: block; width: 5px; height: 5px; top: 13.5px; border-radius: 3px; transform-origin: 1.5px 50%;
-  transition: left .28s var(--ease), top .28s var(--ease), width .28s var(--ease), height .28s var(--ease), rotate .3s var(--snap), translate .3s; }
-.bk-y { left: 7.5px; background: var(--bits-yellow); }
-.bk-b { left: 13.5px; background: var(--bits-blue); z-index: -1; }
-.bk-r { left: 19.5px; background: var(--bits-red); }
-.back-btn:hover .bk-glyph i, .back-btn:focus-visible .bk-glyph i, .back-btn.launch .bk-glyph i { height: 3px; top: 14.5px; }
-.back-btn:hover .bk-b, .back-btn:focus-visible .bk-b, .back-btn.launch .bk-b { left: 8.5px; width: 15.5px; transition-delay: 0s, 0s, .05s, 0s, 0s, 0s; }
-.back-btn:hover .bk-y, .back-btn:focus-visible .bk-y, .back-btn.launch .bk-y { left: 8.5px; width: 9.5px; rotate: -45deg; transition-delay: .06s; }
-.back-btn:hover .bk-r, .back-btn:focus-visible .bk-r, .back-btn.launch .bk-r { left: 8.5px; width: 9.5px; rotate: 45deg; transition-delay: .06s; }
-.back-btn:hover .bk-glyph { animation: bk-tug 1.1s var(--ease) .35s infinite; }
-@keyframes bk-tug { 0%, 100% { translate: 0 0; } 40% { translate: -3px 0; } }
-
-/* Label: letters slide right on hover, lean back on launch */
-.bk-label { display: inline-flex; }
-.bk-label span { display: inline-block; transition: translate .3s var(--snap), skew .3s; transition-delay: calc(var(--c) * 25ms); }
-.back-btn:hover .bk-label span { translate: 2px 0; }
-
-/* Launch */
-.bk-trails { position: absolute; inset: 0; pointer-events: none; }
-.bk-trails i { position: absolute; right: 50%; height: 2.6px; width: 0; border-radius: 3px; opacity: 0; }
-.bk-trails i:nth-child(1) { top: 10px; background: linear-gradient(to left, transparent, var(--bits-yellow)); }
-.bk-trails i:nth-child(2) { top: 14.7px; background: linear-gradient(to left, transparent, var(--bits-blue)); }
-.bk-trails i:nth-child(3) { top: 19.5px; background: linear-gradient(to left, transparent, var(--bits-red)); }
-.back-btn.launch .bk-glyph { animation: bk-launch .42s cubic-bezier(.5, -0.4, .7, .2) both; }
-@keyframes bk-launch { 0% { translate: 0 0; } 30% { translate: 4px 0; } 100% { translate: -34px 0; opacity: 0; } }
-.back-btn.launch .bk-trails i { animation: bk-trail .42s ease-out both; }
-.back-btn.launch .bk-trails i:nth-child(2) { animation-delay: .03s; }
-.back-btn.launch .bk-trails i:nth-child(3) { animation-delay: .06s; }
-@keyframes bk-trail { 0%, 30% { width: 0; opacity: 0; translate: 0 0; } 60% { width: 26px; opacity: 1; } 100% { width: 10px; opacity: 0; translate: -30px 0; } }
-.back-btn.launch .bk-ring { opacity: 1; rotate: -400deg; transition: rotate .55s cubic-bezier(.3, 0, .2, 1), opacity .2s; }
-.back-btn.launch .bk-icon { scale: .9; }
-.back-btn.launch .bk-label span { translate: -3px 0; skew: 12deg 0; transition-delay: calc((3 - var(--c)) * 25ms); }
-
-/* Going back: the page leaves to the right, the previous one arrives from the left,
-   and the loading bar fills right to left. */
-.nav-back::view-transition-old(root) { animation: page-back-out .22s cubic-bezier(.4, 0, 1, 1) both; }
-.nav-back::view-transition-new(root) { animation: page-back-in .38s .06s var(--ease) both; }
-@keyframes page-back-out { to { opacity: 0; transform: translateX(48px) skewX(-2deg); filter: blur(1.5px); } }
-@keyframes page-back-in { from { opacity: 0; transform: translateX(-40px); } }
-.nav-back .nav-progress { transform-origin: right; background: linear-gradient(270deg, var(--bits-yellow) 0 33.33%, var(--bits-blue) 33.33% 66.66%, var(--bits-red) 66.66% 100%); }
-@supports not (view-transition-name: none) { .nav-back #content { animation: page-back-in .34s var(--ease) both; } }
-
-/* ======================================================================
    Gliders: a highlight that slides between radio "tabs"
    ====================================================================== */
 [data-glider] { position: relative; }
@@ -1623,7 +1557,6 @@ form[style*="--dir"] .glide-in { animation: glide-in .36s var(--ease) both; }
 @keyframes glide-in { from { opacity: 0; translate: calc(var(--dir, 1) * 22px) 0; } }
 @media (prefers-reduced-motion: reduce) {
   .glider { transition: none; }
-  .back-btn.launch .bk-glyph, .back-btn.launch .bk-trails i { animation: none; }
 }
 
 /* ---------- Layout fixes from the phone-width audit ---------- */
@@ -1653,3 +1586,62 @@ form[style*="--dir"] .glide-in { animation: glide-in .36s var(--ease) both; }
 .error-page p { margin: 6px 0 18px; }
 .err-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
 .err-actions .back-btn { margin: 0; }
+
+/* ======================================================================
+   Downloads: animated icon, button states and the download card
+   ====================================================================== */
+/* Icon: a tray and an arrow; a hidden tick takes the arrow's place when saved */
+.i-download .a-done { opacity: 0; stroke-dashoffset: 24; }
+.i-download .a-tray { transform-origin: 50% 100%; }
+/* Hover (and while busy): the arrow keeps dropping into the tray */
+:is(.btn, a, button, .menu-item):is(:hover, :focus-visible) .i-download .a-drop, .dl-busy .i-download .a-drop {
+  animation: dl-drop 1.05s cubic-bezier(.5, 0, .6, 1) infinite; }
+:is(.btn, a, button, .menu-item):is(:hover, :focus-visible) .i-download .a-tray, .dl-busy .i-download .a-tray {
+  animation: dl-tray 1.05s var(--ease) infinite; }
+@keyframes dl-drop { 0% { transform: translateY(-9px); opacity: 0; } 25% { opacity: 1; } 62% { transform: translateY(1px); opacity: 1; }
+  80%, 100% { transform: translateY(4px); opacity: 0; } }
+@keyframes dl-tray { 0%, 55%, 100% { transform: none; } 68% { transform: scaleY(.8) scaleX(1.06); } 82% { transform: scaleY(1.05); } }
+/* Busy button: a tri-colour bar runs along its bottom edge */
+.dl-busy { pointer-events: none; }
+.btn.dl-busy::after, .menu-item.dl-busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%; border-radius: 3px;
+  background: var(--tri); animation: dl-indeterminate 1.1s var(--ease) infinite; }
+@keyframes dl-indeterminate { from { translate: -100% 0; } to { translate: 260% 0; } }
+/* Saved: the arrow is replaced by a tick, the button glows green briefly */
+.dl-done .i-download .a-drop { opacity: 0; animation: none !important; }
+.dl-done .i-download .a-done { opacity: 1; animation: ic-draw .4s var(--ease) .05s both; }
+.dl-done .i-download .a-tray { animation: dl-tray .5s var(--ease); }
+.btn.dl-done { border-color: var(--ok); color: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+.btn-primary.dl-done { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+/* The card, bottom right */
+.dl-stack { position: fixed; right: 18px; bottom: 18px; z-index: 300; display: grid; gap: 10px; width: min(340px, calc(100vw - 36px)); }
+.dl-card { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: var(--shadow-lg); overflow: hidden; animation: dl-in .45s var(--snap) both; }
+.dl-card.is-leaving { animation: dl-out .3s var(--ease) both; }
+@keyframes dl-in { from { opacity: 0; translate: 0 18px; scale: .96; } }
+@keyframes dl-out { to { opacity: 0; translate: 30px 0; } }
+.dl-file { position: relative; flex: none; width: 38px; height: 46px; border-radius: 6px 12px 6px 6px; display: grid; place-items: end center; padding-bottom: 6px;
+  background: linear-gradient(135deg, #1f8a4c, #146c3a); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15); transition: background .3s; }
+.dl-file::before { content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border-radius: 0 0 0 5px; background: rgba(255, 255, 255, .35); }
+.dl-ext { font-size: .58rem; font-weight: 800; letter-spacing: .06em; }
+.dl-card.is-busy .dl-file { animation: dl-bob 1s ease-in-out infinite; }
+@keyframes dl-bob { 50% { translate: 0 -3px; } }
+.dl-tick { position: absolute; inset: 8px 6px 14px; width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 22; stroke-dashoffset: 22; }
+.dl-card.is-done .dl-tick { animation: ic-draw .45s var(--ease) .1s both; stroke-dashoffset: 0; }
+.dl-card.is-done .dl-ext { opacity: 0; }
+.dl-card.is-done .dl-file { animation: dl-pop .5s var(--snap); }
+@keyframes dl-pop { 40% { scale: 1.15; } }
+.dl-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dl-name { font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-sub { font-size: .76rem; color: var(--muted); }
+.dl-card.is-done .dl-sub { color: var(--ok); }
+.dl-card.is-failed .dl-sub { color: var(--error); }
+.dl-bar { position: relative; height: 4px; margin-top: 6px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.dl-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 35%; border-radius: 4px; background: var(--tri); transition: width .2s var(--ease); }
+.dl-card.is-busy:not(.is-known) .dl-bar i { animation: dl-indeterminate 1.1s var(--ease) infinite; }
+.dl-card.is-done .dl-bar i { width: 100% !important; animation: none; background: var(--ok); }
+.dl-x { flex: none; align-self: flex-start; border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.dl-x:hover { color: var(--text); background: var(--surface-2); }
+@media (max-width: 600px) { .dl-stack { left: 12px; right: 12px; bottom: 12px; width: auto; } }
+.menu-item.dl-busy { position: relative; overflow: hidden; }

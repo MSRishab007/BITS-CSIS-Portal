@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Close repair · {{ code }}{% endblock %}
 {% block content %}
-{% url 'assets:unit' unit.pk as back_to %}{% include "partials/back.html" with to=back_to skip=1 %}
+{% url 'assets:unit' unit.pk as back_to %}{% include "partials/back.html" with to=back_to skip=1 to_label=code %}
 <div class="page-head">
   <div>
     <div class="eyebrow"><a href="{% url 'assets:unit' unit.pk %}">{{ code }}</a> · {{ unit.item.item_name }}</div>

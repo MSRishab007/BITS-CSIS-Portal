@@ -46,6 +46,17 @@ UNIT_RELATED = ("item__category", "item__item_type", "item__funding_source", "it
 MAX_LABELS = 500
 
 
+def _labels_parent(request, units) -> dict:
+    """Where the label sheet's Back goes when there is no portal history:
+    the unit, the invoice the item is on, or the asset register."""
+    first = units[0] if units else None
+    if first and request.GET.get("unit"):
+        return {"back": reverse("assets:unit", args=[first.pk]), "back_label": unit_code(first)}
+    if first and request.GET.get("item"):
+        return {"back": reverse("purchases:detail", args=[first.item.purchase_id]), "back_label": first.item.purchase.reference}
+    return {"back": reverse("assets:register"), "back_label": "Asset register"}
+
+
 def unit_code(unit) -> str:
     """Short code printed on the label, e.g. U-00042."""
     return f"U-{unit.pk:05d}"
@@ -444,6 +455,6 @@ def labels(request):
         "count": len(units), "truncated": truncated, "start": skip + 1, "per_sheet": per_sheet,
         "positions": range(1, per_sheet + 1),
         "hidden_params": [(k, v) for k in params for v in params.getlist(k) if k not in ("layout", "start")],
-        "back": request.META.get("HTTP_REFERER") or reverse("assets:register"),
+        **_labels_parent(request, units),
     })
 

@@ -265,3 +265,17 @@ class UnitGridAccessibilityTests(UnitTestBase):
         self.client.force_login(self.f1)
         r = self.client.get(reverse("purchases:units", args=[item.purchase.pk, item.pk]))
         self.assertContains(r, 'aria-label="IP address, unit 2"')
+
+
+class LabelSheetBackTests(UnitTestBase):
+    def test_label_sheet_has_the_back_button_and_a_sensible_parent(self):
+        item = self.make_item(quantity=2)
+        unit = item.units.order_by("id").first()
+        self.client.force_login(self.f1)
+        r = self.client.get(reverse("assets:labels"), {"unit": unit.pk})
+        self.assertContains(r, "data-back")
+        self.assertContains(r, "js/back.js")
+        self.assertContains(r, f'href="{reverse("assets:unit", args=[unit.pk])}"')
+        self.assertContains(r, f"Back to U-{unit.pk:05d}")
+        r = self.client.get(reverse("assets:labels"), {"item": item.pk})
+        self.assertContains(r, f'href="{reverse("purchases:detail", args=[item.purchase.pk])}"')

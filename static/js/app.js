@@ -246,43 +246,99 @@
     if ("ResizeObserver" in window) new ResizeObserver(() => placeGlider(group, false)).observe(group);
   }
 
-  // ---------------------------------------------------------------- back button
-  // Goes to the page you came from inside the portal (skipping forms you have
-  // already submitted), or to the page's parent if you arrived directly.
-  // The arrow launches left, the page slides away to the right and the
-  // previous page comes in from the left, and the loading bar runs backwards.
-  const STACK = "portal-back-stack";
-  const here = () => location.pathname + location.search;
-  const readStack = () => { try { return JSON.parse(sessionStorage.getItem(STACK)) || []; } catch (e) { return []; } };
-  const writeStack = (st) => { try { sessionStorage.setItem(STACK, JSON.stringify(st.slice(-40))); } catch (e) { /* storage off */ } };
-  function recordPage() {
-    if (location.pathname === "/accounts/login/") { writeStack([]); return; }   // new sign-in, fresh history
-    const st = readStack(), u = here();
-    const skip = !!document.querySelector("[data-back-skip]") || u.startsWith("/accounts/");
-    if (st.length && st[st.length - 1].u === u) st[st.length - 1].skip = skip;
-    else if (st.length > 1 && st[st.length - 2].u === u) st.pop();      // the browser's own Back
-    else st.push({ u, skip });
-    writeStack(st);
+  // ---------------------------------------------------------------- downloads
+  // Links marked data-download fetch the file here instead of leaving it to the
+  // browser, so the button and a small card can show what is happening:
+  // preparing (the server builds the spreadsheet), downloading (with % when the
+  // size is known), saved. Any failure falls back to a normal download.
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  function fileNameFrom(cd) {
+    const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd || "");
+    return m ? decodeURIComponent(m[1]) : "";
   }
-  document.addEventListener("DOMContentLoaded", recordPage);
-  window.addEventListener("navigated", () => {
-    recordPage();
-    setTimeout(() => document.documentElement.classList.remove("nav-back"), 650);
-  });
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-back]");
-    if (!btn || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  function downloadCard(title) {
+    let stack = document.querySelector(".dl-stack");
+    if (!stack) { stack = document.createElement("div"); stack.className = "dl-stack"; stack.setAttribute("aria-live", "polite"); document.body.appendChild(stack); }
+    const card = document.createElement("div");
+    card.className = "dl-card is-busy";
+    card.innerHTML = `<span class="dl-file" aria-hidden="true"><span class="dl-ext">XLSX</span>
+        <svg viewBox="0 0 24 24" class="dl-tick"><path d="m6 12.5 4 4 8-9"/></svg></span>
+      <span class="dl-text"><strong class="dl-name"></strong><small class="dl-sub">Preparing…</small>
+        <span class="dl-bar"><i></i></span></span>
+      <button type="button" class="dl-x" aria-label="Dismiss">×</button>`;
+    card.querySelector(".dl-name").textContent = title;
+    card.querySelector(".dl-x").onclick = () => close();
+    stack.appendChild(card);
+    const sub = card.querySelector(".dl-sub"), bar = card.querySelector(".dl-bar i");
+    let closer = 0;
+    function close() { card.classList.add("is-leaving"); setTimeout(() => card.remove(), 350); }
+    return {
+      name(n) {
+        card.querySelector(".dl-name").textContent = n;
+        const ext = (n.split(".").pop() || "").toUpperCase();
+        if (ext && ext.length <= 4) card.querySelector(".dl-ext").textContent = ext;
+      },
+      progress(frac, got) {
+        card.classList.add("is-loading");
+        if (frac == null) { sub.textContent = `Downloading… ${fmtSize(got)}`; return; }
+        card.classList.add("is-known");
+        bar.style.width = Math.round(frac * 100) + "%";
+        sub.textContent = `Downloading… ${Math.round(frac * 100)}%`;
+      },
+      done(size) {
+        card.classList.remove("is-busy", "is-loading"); card.classList.add("is-done");
+        bar.style.width = "100%";
+        sub.textContent = `Saved to your downloads · ${fmtSize(size)}`;
+        closer = setTimeout(close, 4200);
+        card.addEventListener("mouseenter", () => clearTimeout(closer));
+        card.addEventListener("mouseleave", () => { closer = setTimeout(close, 1800); });
+      },
+      fail() { card.classList.remove("is-busy"); card.classList.add("is-failed"); sub.textContent = "Trying a normal download…"; setTimeout(close, 2500); },
+    };
+  }
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest("a[data-download]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button || !window.fetch || !window.ReadableStream) return;
+    if (document.documentElement.dataset.preview === "static") return;
     e.preventDefault();
-    if (btn.classList.contains("launch")) return;
-    const st = readStack(), u = here();
-    let i = st.length - 1;
-    while (i >= 0 && (st[i].u === u || st[i].skip)) i--;
-    const dest = i >= 0 ? st[i].u : btn.getAttribute("href");
-    if (i >= 0) writeStack(st.slice(0, i + 1));
-    else writeStack(st.filter((x) => x.u !== u));
-    btn.classList.add("launch");
-    document.documentElement.classList.add("nav-back");
-    setTimeout(() => (window.portalNavigate ? window.portalNavigate(dest) : (window.location = dest)), reduceMotion ? 0 : 300);
+    if (a.classList.contains("dl-busy")) return;
+    a.classList.remove("dl-done");
+    a.classList.add("dl-busy");
+    a.closest(".menu")?.querySelector("[aria-expanded=true]")?.click();
+    const card = downloadCard(a.dataset.download || "Download");
+    const started = performance.now();
+    try {
+      const res = await fetch(a.href, { credentials: "same-origin" });
+      if (!res.ok || /text\/html/.test(res.headers.get("Content-Type") || "")) throw new Error(String(res.status));
+      const name = fileNameFrom(res.headers.get("Content-Disposition")) || "download";
+      card.name(name);
+      const total = Number(res.headers.get("Content-Length")) || 0;
+      const reader = res.body.getReader();
+      const chunks = []; let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); got += value.length;
+        card.progress(total ? got / total : null, got);
+      }
+      // Let the animation be seen even when the file is ready instantly.
+      const left = (reduceMotion ? 0 : 650) - (performance.now() - started);
+      if (left > 0) await wait(left);
+      const blob = new Blob(chunks, { type: res.headers.get("Content-Type") || "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const tmp = document.createElement("a");
+      tmp.href = url; tmp.download = name; tmp.hidden = true;
+      document.body.appendChild(tmp); tmp.click(); tmp.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      a.classList.replace("dl-busy", "dl-done");
+      card.done(blob.size);
+      setTimeout(() => a.classList.remove("dl-done"), 2400);
+    } catch (err) {
+      a.classList.remove("dl-busy");
+      card.fail();
+      window.location.href = a.href;
+    }
   });
 
   // ---------------------------------------------------------------- static preview (GitHub Pages)

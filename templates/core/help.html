@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Help{% endblock %}
 {% block content %}
-{% url 'core:home' as back_to %}{% include "partials/back.html" with to=back_to %}
+{% url 'core:home' as back_to %}{% include "partials/back.html" with to=back_to to_label="Dashboard" %}
 <div class="page-head">
   <div>
     <div class="eyebrow">Help</div>

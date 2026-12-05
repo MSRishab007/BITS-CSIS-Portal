@@ -5,7 +5,7 @@
   <h1>{{ heading }}</h1>
   <p class="muted">{{ message }}</p>
   <div class="err-actions">
-    {% url 'core:home' as home %}{% include "partials/back.html" with to=home %}
+    {% url 'core:home' as home %}{% include "partials/back.html" with to=home to_label="Dashboard" %}
     {% if user.is_authenticated %}<a class="btn btn-primary" href="{% url 'core:home' %}">{% include "partials/icon.html" with name="home" %} Dashboard</a>
     <button type="button" class="btn" @click="$dispatch('open-cmdk')">{% include "partials/icon.html" with name="search" %} Search</button>
     {% else %}<a class="btn btn-primary" href="{% url 'accounts:login' %}">Sign in</a>

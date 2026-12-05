@@ -2,7 +2,7 @@
 {% load portal_tags %}
 {% block title %}{{ purchase.reference }}{% endblock %}
 {% block content %}
-{% url 'purchases:list' as back_to %}{% include "partials/back.html" with to=back_to %}
+{% url 'purchases:list' as back_to %}{% include "partials/back.html" with to=back_to to_label="Purchases" %}
 <div class="page-head">
   <div>
     <div class="eyebrow">{% if purchase.is_existing %}Existing asset record{% else %}Invoice{% endif %}</div>
@@ -15,7 +15,7 @@
       <a class="btn" href="{% url 'purchases:add_items' purchase.pk %}">{% include "partials/icon.html" with name="plus" %} Add items</a>
       <a class="btn btn-primary" href="{% url 'purchases:edit' purchase.pk %}">{% include "partials/icon.html" with name="edit" %} Edit</a>
       {% include "partials/menu_open.html" %}
-        {% if purchase.invoice_number %}<a class="menu-item" hx-boost="false" href="{% url 'purchases:export' %}?period=all&amp;q={{ purchase.invoice_number|urlencode }}">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
+        {% if purchase.invoice_number %}<a class="menu-item" hx-boost="false" data-download="Invoice export" href="{% url 'purchases:export' %}?period=all&amp;q={{ purchase.invoice_number|urlencode }}">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
         <div class="menu-sep"></div>{% endif %}
         <a class="menu-item danger" href="{% url 'purchases:delete' purchase.pk %}">{% include "partials/icon.html" with name="trash" %} Delete {% if purchase.is_existing %}record{% else %}invoice{% endif %}</a>
       {% include "partials/menu_close.html" %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ item_type.name }}{% endblock %}
 {% block content %}
-{% url 'administration:lookups' 'categories' as back_to %}{% include "partials/back.html" with to=back_to skip=1 %}
+{% url 'administration:lookups' 'categories' as back_to %}{% include "partials/back.html" with to=back_to skip=1 to_label="Categories" %}
 <div class="page-head">
   <div><div class="eyebrow">{{ item_type.category.name }} › Type</div><h1>{{ item_type.name }}</h1></div>
   <div class="actions"><a class="btn btn-ghost" href="{% url 'administration:lookup_edit' 'categories' item_type.category_id %}">Back to {{ item_type.category.name }}</a></div>

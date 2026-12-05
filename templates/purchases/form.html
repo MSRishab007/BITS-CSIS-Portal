@@ -3,7 +3,7 @@
 {% block title %}{% if mode == "create" %}New purchase{% elif mode == "edit" %}Edit {{ purchase.reference }}{% else %}Add items{% endif %}{% endblock %}
 
 {% block content %}
-{% if purchase %}{% url 'purchases:detail' purchase.pk as back_to %}{% else %}{% url 'purchases:list' as back_to %}{% endif %}{% include "partials/back.html" with to=back_to skip=1 %}
+{% if purchase %}{% url 'purchases:detail' purchase.pk as back_to %}{% else %}{% url 'purchases:list' as back_to %}{% endif %}{% include "partials/back.html" with to=back_to skip=1 to_label=purchase.reference|default:"Purchases" %}
 <div class="page-head">
   <div>
     {% if mode == "create" %}

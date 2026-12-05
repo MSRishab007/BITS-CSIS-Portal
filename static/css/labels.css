@@ -10,7 +10,6 @@ body { margin: 0; font-family: "Geist", system-ui, sans-serif; background: #ecee
 .toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
   padding: 12px 24px; background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); border-bottom: 1px solid #dcdfe4; }
 .toolbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--tri); }
-.tb-back { color: #0b7cad; text-decoration: none; font-weight: 550; font-size: .9rem; }
 .tb-title { display: grid; line-height: 1.25; }
 .tb-title h1 { margin: 0; font-size: 1rem; font-weight: 600; }
 .tb-title span { font-size: .8rem; color: #6b7280; }
@@ -66,3 +65,4 @@ body.plain .label { border-radius: 0; outline: .2mm dashed #9aa1ac; }
   .sheet { zoom: .44; }
   .toolbar { flex-wrap: wrap; }
 }
+.toolbar .back-btn { margin: 0; }

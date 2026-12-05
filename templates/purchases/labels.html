@@ -6,6 +6,8 @@
   <title>{{ title }} · {{ DEPARTMENT_SHORT }} · BITS Pilani</title>
   <link rel="icon" href="{% static 'img/bits-logo-160.png' %}" type="image/png">
   <link rel="stylesheet" href="{% asset 'css/labels.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/back.css' %}">
+  <script src="{% asset 'js/back.js' %}" defer></script>
   <style>
     /* This sheet's measurements (mm), from the chosen label layout */
     :root { --cols: {{ layout.cols }}; --rows: {{ layout.rows }}; --lw: {{ layout.w }}mm; --lh: {{ layout.h }}mm;
@@ -14,7 +16,7 @@
 </head>
 <body class="{% if layout_key == 'plain' %}plain{% endif %}">
   <header class="toolbar">
-    <a class="tb-back" href="{{ back }}">← Back</a>
+    {% include "partials/back.html" with to=back to_label=back_label %}
     <div class="tb-title"><h1>{{ title }}</h1>
       <span>{{ count }} label{{ count|pluralize }} on {{ sheets|length }} sheet{{ sheets|length|pluralize }}{% if truncated %} (first {{ count }} only){% endif %}</span></div>
     <form class="tb-form" method="get">

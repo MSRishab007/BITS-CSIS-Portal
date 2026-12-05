@@ -14,13 +14,16 @@
       try { t = localStorage.getItem("theme"); } catch (e) {}
       if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       document.documentElement.dataset.theme = t;
+      try { if (sessionStorage.getItem("portal-back-from")) document.documentElement.classList.add("nav-back"); } catch (e) {}
     })();
   </script>
   <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   {# htmx: swap only the page content on navigation (sidebar stays, animated transitions) #}
   <meta name="htmx-config" content='{"globalViewTransitions": true, "scrollIntoViewOnBoost": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true, "scrollBehavior": "instant", "includeIndicatorStyles": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "...", "swap": true}]}'>
   <script src="{% static 'vendor/htmx/htmx-2.0.11.min.js' %}"></script>
+  <link rel="stylesheet" href="{% asset 'css/back.css' %}">
   <script src="{% asset 'js/app.js' %}"></script>
+  <script src="{% asset 'js/back.js' %}"></script>
   <script src="{% asset 'js/purchase-form.js' %}"></script>
   {% block head %}{% endblock %}
   <script defer src="{% static 'vendor/alpinejs/alpine-3.17.5.min.js' %}"></script>

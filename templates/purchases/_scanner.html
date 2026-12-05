@@ -15,8 +15,8 @@ prints out as the unit's receipt card. Script: scanner component in app.js.
       </div>
     </div>
 
-    <div class="seg" role="tablist" aria-label="How to scan" :style="'--seg:' + (mode === 'camera' ? 0 : 1)">
-      <span class="seg-pill" aria-hidden="true"></span>
+    <div class="scan-seg" role="tablist" aria-label="How to scan" :style="'--seg:' + (mode === 'camera' ? 0 : 1)">
+      <span class="scan-seg-pill" aria-hidden="true"></span>
       <button type="button" role="tab" :aria-selected="mode === 'camera'" @click="setMode('camera')">{% include "partials/icon.html" with name="camera" %} Camera</button>
       <button type="button" role="tab" :aria-selected="mode === 'upload'" @click="setMode('upload')">{% include "partials/icon.html" with name="image" %} Upload photo</button>
     </div>
@@ -41,7 +41,7 @@ prints out as the unit's receipt card. Script: scanner component in app.js.
       </div>
 
       {# Upload / drop / paste #}
-      <label class="dropzone" x-show="mode === 'upload'" x-cloak :class="{ drag: drag, 'has-photo': preview }"
+      <label class="scan-drop" x-show="mode === 'upload'" x-cloak :class="{ drag: drag, 'has-photo': preview }"
              @dragover.prevent="drag = true" @dragleave="drag = false" @drop.prevent="drop($event)">
         <input type="file" accept="image/*" class="sr-only" x-ref="file" @change="pick($event)">
         <template x-if="preview"><img class="dz-photo" :src="preview" alt="Uploaded photo"></template>

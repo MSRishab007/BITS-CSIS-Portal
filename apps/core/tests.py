@@ -188,3 +188,24 @@ class ErrorPageAndPolishTests(TestCase):
         chart = render_to_string("partials/icon.html", {"name": "chart"})
         for part in ("a-b1", "a-b2", "a-b3", "a-b4"):
             self.assertIn(part, chart)
+
+
+class BulkUploadAndDownloadTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(f"dl.test@{DOMAIN}", "x", full_name="Dl Test")
+        self.client.force_login(self.user)
+
+    def test_downloads_are_marked_for_the_animated_download(self):
+        html = self.client.get(reverse("purchases:bulk_upload")).content.decode()
+        self.assertEqual(html.count("data-download"), 2)
+        self.assertIn('class="a-drop"', html)
+        self.assertIn("data-download", self.client.get(reverse("purchases:list")).content.decode())
+
+    def test_scanner_styles_do_not_reuse_the_bulk_upload_drop_zone(self):
+        # The scanner's drop zone once shared the class name and covered the bulk-upload page.
+        from pathlib import Path
+        from django.conf import settings
+        css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
+        scanner = css[css.index("QR scanner (/scan/)"):css.index("/* Receipt */")]
+        self.assertNotIn(".dropzone", scanner)
+        self.assertNotIn(".seg ", scanner)

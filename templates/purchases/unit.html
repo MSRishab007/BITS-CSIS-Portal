@@ -2,7 +2,7 @@
 {% load portal_tags %}
 {% block title %}{{ code }} · {{ item.item_name }}{% endblock %}
 {% block content %}
-{% url 'assets:register' as back_to %}{% include "partials/back.html" with to=back_to %}
+{% url 'assets:register' as back_to %}{% include "partials/back.html" with to=back_to to_label="Asset register" %}
 <div class="page-head">
   <div>
     <div class="eyebrow">{{ item.category.name }} › {{ item.item_type.name }} · Unit {{ position.0 }} of {{ position.1 }}</div>
@@ -105,7 +105,7 @@
       <p class="small muted">Scan to open this unit. Anyone who scans it sees its basic card; this full page and its log need sign-in.
         <a href="{{ scan_url }}?view=public">See the public card</a></p>
       <a class="btn btn-block" hx-boost="false" href="{% url 'assets:labels' %}?unit={{ unit.pk }}">{% include "partials/icon.html" with name="download" %} Print label</a>
-      <a class="btn btn-ghost btn-block btn-sm" hx-boost="false" href="{% url 'assets:labels' %}?item={{ item.pk }}">Labels for all {{ position.1 }} unit{{ position.1|pluralize }} of this item</a>
+      {% if position.1 > 1 %}<a class="btn btn-ghost btn-block btn-sm" hx-boost="false" href="{% url 'assets:labels' %}?item={{ item.pk }}">Labels for all {{ position.1 }} unit{{ position.1|pluralize }} of this item</a>{% endif %}
     </section>
   </aside>
 </div>

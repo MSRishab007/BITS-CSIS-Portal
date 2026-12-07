@@ -1,0 +1,13 @@
+# /etc/systemd/system/asset-portal-reminders.timer
+# Warranty reminders every morning at 09:00 server time (catches up after the
+# server was off; the command never sends the same reminder twice).
+[Unit]
+Description=Daily warranty reminders for the CSIS Asset Inventory
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

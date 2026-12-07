@@ -20,7 +20,7 @@
     <img src="{% static 'img/bits-logo-160.png' %}" alt="BITS Pilani">
     <h1>Something went wrong on our side</h1>
     <p>Nothing you did caused this, and nothing was saved twice. Please try again in a minute. If it keeps happening, tell the department office what you were doing.</p>
-    <a href="/">Back to the portal</a>
+    <a href="{% url 'core:home' %}">Back to the portal</a>
   </main>
 </body>
 </html>

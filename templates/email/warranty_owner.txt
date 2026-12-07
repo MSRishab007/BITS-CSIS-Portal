@@ -1,0 +1,12 @@
+{% autoescape off %}Dear {{ person.full_name }},
+
+The warranty on {% if rows|length == 1 %}this item{% else %}these {{ rows|length }} items{% endif %} you recorded in the {{ PORTAL_NAME }} ends soon:
+
+{% include "email/_rows.txt" %}
+If you want to extend the warranty or buy an AMC, contact the vendor before it ends. Once it has been extended, update the end date in the portal (Edit on the item's page); reminders then follow the new date.
+
+- {{ PORTAL_NAME }}, {{ DEPARTMENT_SHORT }}
+{{ portal_url }}
+
+This is an automatic email; replies are not read.
+{% endautoescape %}

@@ -48,7 +48,7 @@
       {% include "partials/icon.html" with name="search" %}<span class="nav-label">Search…</span><span class="kbd-hint"><kbd>Ctrl</kbd> <kbd>K</kbd></span>
     </button>
 
-    {% with path=request.path %}
+    {% with path=request.path_info %}
     <nav class="nav" aria-label="Main">
       <span class="nav-indicator" aria-hidden="true"></span>
       <div id="nav-links">

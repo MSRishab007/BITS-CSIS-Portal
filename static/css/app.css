@@ -1904,3 +1904,55 @@ mark.hl { background: color-mix(in srgb, var(--bits-yellow) 38%, transparent); c
 
 /* Printing (or any view that never scrolls): cards waiting to fade in on scroll are shown */
 @media print { .reveal-on-scroll { opacity: 1 !important; transform: none !important; } }
+
+
+/* ---- Email domain button and completion (app.js "email domain") ---- */
+.email-wrap { position: relative; display: block; }
+.email-wrap.has-btn input { padding-right: calc(var(--dbtn-w, 190px) + 12px) !important; }
+.email-ghost {
+  position: absolute; inset: 1px; padding: 0 11px; display: flex; align-items: center;
+  white-space: pre; overflow: hidden; pointer-events: none; font: inherit; color: transparent;
+  opacity: 0; transition: opacity .12s;
+}
+.email-wrap.has-ghost .email-ghost { opacity: 1; }
+.email-ghost .eg-typed { visibility: hidden; }
+.email-ghost .eg-rest { color: var(--muted); opacity: .75; }
+.email-ghost .eg-rest:not(:empty)::after {
+  content: "Tab"; margin-left: 8px; padding: 1px 5px; border-radius: 4px; font-size: .66rem; font-weight: 600;
+  letter-spacing: .02em; color: var(--muted); border: 1px solid var(--line-strong); background: var(--surface-2);
+  vertical-align: 1px;
+}
+.domain-btn {
+  position: absolute; right: 5px; top: 50%; display: inline-flex; align-items: center; gap: 4px;
+  max-width: calc(100% - 70px); height: 26px; padding: 0 9px 0 7px; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--accent);
+  font: inherit; font-size: .74rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+  opacity: 0; transform: translateY(-50%) translateX(6px) scale(.96); pointer-events: none;
+  transition: opacity .16s, transform .22s var(--spring, ease), background .15s, border-color .15s;
+}
+.domain-btn span { overflow: hidden; text-overflow: ellipsis; }
+.domain-btn svg { width: 12px; height: 12px; flex: none; transition: transform .3s var(--spring, ease); }
+.email-wrap.has-btn .domain-btn { opacity: 1; transform: translateY(-50%); pointer-events: auto; }
+.domain-btn:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: var(--accent); }
+.domain-btn:hover svg { transform: rotate(90deg); }
+.domain-btn:active { transform: translateY(-50%) scale(.95); }
+.email-wrap.just-done input { animation: email-done .5s ease; }
+@keyframes email-done {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent); }
+  100% { box-shadow: 0 0 0 6px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .domain-btn, .domain-btn svg, .email-ghost { transition: none; }
+  .email-wrap.just-done input { animation: none; }
+}
+/* Suggestion and button never overlap: with a keyboard (Tab) the button steps
+   aside while the suggestion shows; on touch screens the button stays and the
+   suggestion stops before it. */
+.email-wrap.has-btn .email-ghost { right: calc(var(--dbtn-w, 190px) + 12px); }
+@media (pointer: fine) {
+  .email-wrap.has-ghost .domain-btn { opacity: 0; transform: translateY(-50%) translateX(6px) scale(.96); pointer-events: none; }
+  .email-wrap.has-ghost.has-btn .email-ghost { right: 1px; }
+  .email-wrap.has-ghost.has-btn input { padding-right: 11px !important; }
+}
+@media (pointer: coarse) { .email-ghost .eg-rest::after { display: none; } }

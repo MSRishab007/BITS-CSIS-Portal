@@ -32,7 +32,10 @@ as_portal "$PY" manage.py check --deploy --fail-level ERROR
 echo "==> Restart"
 cp deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
+systemctl enable --now asset-portal-reminders.timer >/dev/null 2>&1 || true
 systemctl reload-or-restart asset-portal
 sleep 2
 systemctl is-active --quiet asset-portal && echo "    portal is running ($after)"
-curl -fsS -H "Host: $(grep -m1 '^ALLOWED_HOSTS=' .env | cut -d= -f2 | cut -d, -f1)" http://127.0.0.1/healthz/ && echo
+# Ask Gunicorn directly (works whether the portal is at / or under /assets).
+curl -fsS --unix-socket /run/asset-portal/gunicorn.sock \
+     -H "Host: $(grep -m1 '^ALLOWED_HOSTS=' .env | cut -d= -f2 | cut -d, -f1)" http://localhost/healthz/ && echo

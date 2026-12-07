@@ -110,3 +110,22 @@ class PasswordGeneratorTests(TestCase):
     def test_passes_django_password_validators(self):
         from django.contrib.auth.password_validation import validate_password
         validate_password(generate_password())  # raises if invalid
+
+
+@override_settings(ALLOWED_EMAIL_DOMAINS=[DOMAIN])
+class EmailDomainButtonTests(TestCase):
+    """The login box and the person form offer the one-tap @domain button."""
+
+    def test_login_field_is_marked(self):
+        html = self.client.get(reverse("accounts:login")).content.decode()
+        self.assertIn(f'data-email-domain="{DOMAIN}"', html)
+
+    def test_person_form_email_is_marked(self):
+        admin = User.objects.create_user(f"boss@{DOMAIN}", PASSWORD, full_name="Boss", role="ADMIN")
+        self.client.force_login(admin)
+        html = self.client.get(reverse("administration:person_add")).content.decode()
+        self.assertRegex(html, rf'name="email"[^>]*data-email-domain="{DOMAIN}"|data-email-domain="{DOMAIN}"[^>]*name="email"')
+
+    @override_settings(ALLOWED_EMAIL_DOMAINS=[])
+    def test_no_domain_no_button(self):
+        self.assertNotIn("data-email-domain", self.client.get(reverse("accounts:login")).content.decode())

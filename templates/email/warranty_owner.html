@@ -1,0 +1,8 @@
+{% extends "email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px;">Dear {{ person.full_name }},</p>
+<p style="margin:0;">The warranty on {% if rows|length == 1 %}this item{% else %}these {{ rows|length }} items{% endif %} you recorded ends soon:</p>
+{% include "email/_rows.html" %}
+<p style="margin:0 0 12px;">To extend it or buy an AMC, contact the vendor before it ends. Then update the end date on the item's page; reminders follow the new date.</p>
+<p style="margin:20px 0 0;"><a href="{% if rows|length == 1 %}{{ rows.0.url }}{% else %}{{ portal_url }}purchases/{% endif %}" style="display:inline-block;background:#0b7cad;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;">Open in the portal</a></p>
+{% endblock %}

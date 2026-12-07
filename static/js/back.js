@@ -42,9 +42,9 @@
   }
 
   function recordPage() {
-    if (location.pathname === "/accounts/login/") { writeStack([]); return; }   // new sign-in, fresh history
+    if (location.pathname.endsWith("/accounts/login/")) { writeStack([]); return; }   // new sign-in, fresh history
     const st = readStack(), u = here();
-    const skip = !!document.querySelector("[data-back-skip]") || u.startsWith("/accounts/");
+    const skip = !!document.querySelector("[data-back-skip]") || u.includes("/accounts/");
     const t = pageTitle();
     if (st.length && st[st.length - 1].u === u) Object.assign(st[st.length - 1], { skip, t });
     else if (st.length > 1 && st[st.length - 2].u === u) st.pop();      // the browser's own Back

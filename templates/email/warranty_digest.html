@@ -1,0 +1,7 @@
+{% extends "email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 4px;font-size:17px;font-weight:600;">Warranty summary · {{ today|date:"j M Y" }}</p>
+<p style="margin:0;color:#6b7385;">{{ rows|length }} item{{ rows|length|pluralize }} reached a reminder stage today. Each owner has been emailed about their own items.</p>
+{% include "email/_rows.html" with show_owner=True %}
+<p style="margin:20px 0 0;"><a href="{{ portal_url }}" style="display:inline-block;background:#0b7cad;color:#ffffff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px;">Open the portal</a></p>
+{% endblock %}

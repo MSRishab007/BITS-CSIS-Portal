@@ -662,3 +662,26 @@ class UnitEvent(TimeStampedModel):
                 setattr(u, f, v)
             u.save()
         return changed
+
+
+class WarrantyReminder(models.Model):
+    """One warranty reminder that was emailed (send_warranty_reminders).
+
+    `days_before` is the reminder stage (e.g. 60, 30 or 7 days before the end
+    date). Keyed on the end date too, so if a warranty is extended, its
+    reminders start again for the new date. Never edited by hand.
+    """
+
+    item = models.ForeignKey(PurchaseItem, on_delete=models.CASCADE, related_name="warranty_reminders")
+    warranty_end_date = models.DateField()
+    days_before = models.PositiveSmallIntegerField()
+    sent_to = models.CharField(max_length=254)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-sent_at"]
+        constraints = [models.UniqueConstraint(fields=["item", "warranty_end_date", "days_before"],
+                                               name="one_reminder_per_stage")]
+
+    def __str__(self):
+        return f"{self.item} · {self.days_before} days before {self.warranty_end_date}"

@@ -1,0 +1,8 @@
+{% autoescape off %}Warranty summary for {{ today|date:"j M Y" }}
+
+{{ rows|length }} item{{ rows|length|pluralize }} reached a reminder stage today. Each owner has been emailed about their own items.
+
+{% include "email/_rows.txt" with show_owner=True %}
+- {{ PORTAL_NAME }}, {{ DEPARTMENT_SHORT }}
+{{ portal_url }}
+{% endautoescape %}

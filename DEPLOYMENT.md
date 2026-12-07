@@ -1,144 +1,464 @@
-# Deploying on the college server
+# Hosting the portal at csisdata.bits-pilani.ac.in/assets
 
-This guide sets the portal up on **Ubuntu 22.04 or 24.04** behind **Nginx** with
-**Gunicorn**, nightly backups and HTTPS. It takes about 20–30 minutes.
+This guide installs the CSIS Asset Inventory on the department server so that it
+opens at **https://csisdata.bits-pilani.ac.in/assets/**, next to whatever
+`csisdata.bits-pilani.ac.in` already serves. Nothing else on that server changes:
+the portal runs as its own service, and Nginx passes it only the addresses that
+start with `/assets/`.
+
+| Part | What | Time |
+|---|---|---|
+| [A](#part-a-install) | Install and put it at `/assets` | 30 min |
+| [B](#part-b-accounts-and-passwords) | First Admin, adding people, passwords, lock-outs | 10 min |
+| [C](#part-c-sign-in-with-google) | Sign in with Google (BITS accounts) | 15 min |
+| [D](#part-d-warranty-reminder-emails) | Warranty reminder emails | 15 min |
+| [E](#part-e-running-it) | Backups, updates, logs, troubleshooting | reference |
 
 ```
-Browser ──HTTPS──▶ Nginx ──unix socket──▶ Gunicorn (Django) ──▶ SQLite (data/db.sqlite3)
-                     │                                     └──▶ bills (data/media/)
-                     └── /static/  (CSS, JS, logo)  served directly, cached
-                     └── bills     sent by Nginx only after Django checks permission
+                                     ┌─ /assets/static/…  CSS, JS, logo (Nginx, cached)
+Browser ─HTTPS─▶ Nginx (csisdata) ───┼─ /assets/…        ──socket──▶ Gunicorn (Django) ─▶ SQLite + bills
+                                     └─ everything else   the existing csisdata site, untouched
 ```
 
-| Path | What's there |
+| On the server | What's there |
 |---|---|
-| `/srv/asset-portal/app/` | the code (this repository) and `.env` |
+| `/srv/asset-portal/app/` | the code (this repository) and `.env`, the settings file |
 | `/srv/asset-portal/venv/` | Python packages |
 | `/srv/asset-portal/data/` | **the database and uploaded bills: the only irreplaceable data** |
 | `/srv/asset-portal/backups/` | nightly backups (14 days kept) |
 | `/srv/asset-portal/logs/` | application log (`portal.log`) |
 
-Everything runs as a dedicated `portal` user with no login shell.
+Everything runs as a dedicated `portal` user that can't log in.
 
 ---
 
-## Before you start: ask IT for
+## Before you start
 
-1. **A server** (VM is fine): Ubuntu 22.04/24.04, 2 CPU, 2–4 GB RAM, the 100 GB disk. Your account must have `sudo`.
-2. **A host name**, e.g. `assets.csis.pilani.bits-pilani.ac.in`, pointing at the server.
-   An IP address works to start with, but **Google sign-in (later) needs a host name**.
-3. **Firewall:** ports 80 and 443 open from the campus network (and SSH for you).
-4. **HTTPS certificate:** either IT provides one for the host name, or the server must be
-   reachable from the internet for a free Let's Encrypt certificate (step 6).
-5. *(Later, for warranty emails)* SMTP details for sending mail.
+Check, or ask whoever runs `csisdata.bits-pilani.ac.in`:
+
+1. **You can `sudo`** on the machine that serves csisdata (Ubuntu 22.04 or 24.04).
+   Run `lsb_release -d`.
+2. **It uses Nginx**: `systemctl status nginx` says *active (running)*. If it says
+   `could not be found`, run `systemctl status apache2`; for Apache, see
+   [If the server uses Apache](#if-the-server-uses-apache) at the end of part A.
+3. **HTTPS already works** for `https://csisdata.bits-pilani.ac.in/`. The portal uses
+   that certificate; nothing new is needed.
+4. **Nothing else uses `/assets`** on that site. Open
+   https://csisdata.bits-pilani.ac.in/assets/ now: it should give *404 Not Found*.
+   If something is already there, choose another path (e.g. `/inventory`) and use it
+   everywhere this guide says `/assets`.
+5. **Disk:** about 1 GB for the program, plus room for bills (typically 0.2–1 MB each).
+   Check with `df -h /srv`.
+6. *(Part D)* **A mailbox to send from**, e.g. `csis.assets@pilani.bits-pilani.ac.in`,
+   or SMTP relay details from IT.
 
 ---
 
-## 1. Get the code onto the server
+## Part A: Install
+
+### A1. Get the code
 
 ```bash
-ssh you@server
+ssh you@csisdata.bits-pilani.ac.in
 sudo mkdir -p /srv/asset-portal
 sudo git clone https://github.com/MSRishab007/BITS-CSIS-Portal.git /srv/asset-portal/app
 cd /srv/asset-portal/app
 ```
 
-## 2. Run the setup script
+(If the repository is private, ask the owner for a deploy key or a read-only access token.)
+
+### A2. Run the setup script with the full address
 
 ```bash
-sudo bash deploy/scripts/setup.sh assets.csis.pilani.bits-pilani.ac.in
+sudo bash deploy/scripts/setup.sh https://csisdata.bits-pilani.ac.in/assets
 ```
 
-(Use the server's IP address instead if you don't have a host name yet.)
+The script is safe to run again. It:
 
-The script, which is safe to run again:
-- installs Python, Nginx and Git
+- installs Python 3, its venv module, Nginx (already there) and Git
 - creates the `portal` user and the folders above, with tight permissions
-- creates the virtual environment and installs `requirements.txt`
-- writes `.env` with a new random `SECRET_KEY` and production settings (an existing `.env` is kept)
-- runs migrations (creates the database with the default categories, types and funding sources) and collects static files
-- installs and starts the services: `asset-portal` (the site) and `asset-portal-backup.timer` (nightly backup at 02:30)
-- installs the Nginx site and restarts Nginx
+- installs the Python packages into `/srv/asset-portal/venv`
+- writes `/srv/asset-portal/app/.env` with a new random `SECRET_KEY` and these lines
+  (an existing `.env` is never overwritten):
 
-It finishes with "Done. Next:". Warnings from `check --deploy` about HSTS, SSL
-redirect and secure cookies are expected until HTTPS is set up in step 6.
+  ```ini
+  ALLOWED_HOSTS=csisdata.bits-pilani.ac.in
+  CSRF_TRUSTED_ORIGINS=https://csisdata.bits-pilani.ac.in,http://csisdata.bits-pilani.ac.in
+  SECURE_COOKIES=True
+  URL_PREFIX=/assets
+  PORTAL_BASE_URL=https://csisdata.bits-pilani.ac.in/assets
+  ```
 
-## 3. Create your admin account
+- creates the database (with the default categories, types and funding sources)
+  and collects the static files
+- starts three services: `asset-portal` (the site), a nightly backup timer and a
+  daily warranty reminder timer
+- copies two Nginx files into place **without enabling anything on the existing site**:
+  - `/etc/nginx/conf.d/asset-portal-upstream.conf`: where the portal listens
+  - `/etc/nginx/snippets/asset-portal-locations.conf`: the `/assets/` rules
+
+It ends with **"Done. Next:"** and tells you which file to edit in the next step.
+
+### A3. Add one line to the csisdata site
+
+Find the csisdata site's Nginx file (the script prints its likely name):
+
+```bash
+grep -l "csisdata" /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf
+```
+
+Open it (`sudo nano /etc/nginx/sites-enabled/<that file>`). Find the `server { … }`
+block that has `listen 443 ssl` and `server_name csisdata.bits-pilani.ac.in`. Inside it
+(for example, just after the `server_name` line), add:
+
+```nginx
+    include snippets/asset-portal-locations.conf;
+```
+
+Then test and reload. Reloading doesn't interrupt the existing site:
+
+```bash
+sudo nginx -t                    # must say "syntax is ok" and "test is successful"
+sudo systemctl reload nginx
+```
+
+If `nginx -t` complains, remove the line again and reload; the existing site is
+back exactly as before. Common causes are in [Troubleshooting](#troubleshooting).
+
+> **Why only `/assets/`?** The snippet's locations all start with `/assets/`.
+> Requests for them go to the portal, with `/assets` removed; the portal puts it back
+> into every link (`URL_PREFIX`). The portal's cookies are limited to `/assets/` and
+> have their own names (`assets_sessionid`, `assets_csrftoken`), so they never mix
+> with another application on csisdata.
+
+### A4. Check it works
+
+```bash
+systemctl status asset-portal --no-pager                  # "active (running)"
+curl -s https://csisdata.bits-pilani.ac.in/assets/healthz/ # {"status": "ok", …}
+```
+
+Open **https://csisdata.bits-pilani.ac.in/assets/** in a browser. You should see the sign-in
+page with the BITS logo. Next, create the first account (part B).
+
+### If the server uses Apache
+
+The portal works behind Apache too. Bills are then streamed by the portal itself, so add
+`SERVE_BILLS_WITH_NGINX=False` to `.env`. Run the setup script as above (it also
+installs Nginx; you can `sudo systemctl disable --now nginx` afterwards if Apache owns
+ports 80/443). Then enable the modules with `sudo a2enmod proxy proxy_http headers` and add
+these lines inside the csisdata `<VirtualHost *:443>`:
+
+```apache
+    # CSIS Asset Inventory at /assets
+    RedirectMatch 301 ^/assets$ /assets/
+    Alias /assets/static/ /srv/asset-portal/app/staticfiles/
+    <Directory /srv/asset-portal/app/staticfiles>
+        Require all granted
+    </Directory>
+    ProxyPass        /assets/static/ !
+    ProxyPass        /assets/media/  !
+    ProxyPass        /assets/ unix:/run/asset-portal/gunicorn.sock|http://localhost/ timeout=120
+    ProxyPassReverse /assets/ http://localhost/
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    LimitRequestBody 57671680
+```
+
+Apache's user (`www-data`) must be in the `portal` group: run `sudo usermod -aG portal www-data`,
+then `sudo apachectl configtest && sudo systemctl restart apache2`.
+The Nginx setup above is the tested one; ask IT to review the Apache lines.
+
+### The portal at its own address instead
+
+If IT later gives the portal its own host name (e.g. `https://assets.csis.bits-pilani.ac.in`),
+run `sudo bash deploy/scripts/setup.sh https://assets.csis.bits-pilani.ac.in`
+on a fresh server. Without a path, the script installs a complete server block
+(`deploy/nginx/asset-portal.conf`) instead of the snippet. Set up HTTPS for it with
+`sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d <host> --redirect`,
+or with a certificate from IT (uncomment the `listen 443` lines in that file).
+
+---
+
+## Part B: Accounts and passwords
+
+Everyone signs in with their **BITS email address** (or the short username before the `@`).
+Only addresses at the domain in `ALLOWED_EMAIL_DOMAINS` (`pilani.bits-pilani.ac.in`) can have
+accounts.
+
+| Role | Can do |
+|---|---|
+| **Faculty** | add and edit their own items, units and logs; see only their own records |
+| **HoD** | see every record and analytics; view the People list and the drop-down lists (read only) |
+| **Admin** | everything: add people and reset passwords, edit drop-down lists and custom fields |
+
+### B1. Create the first Admin (once, on the server)
 
 ```bash
 cd /srv/asset-portal/app
 sudo -u portal /srv/asset-portal/venv/bin/python manage.py createsuperuser
 ```
 
-Use your `@pilani.bits-pilani.ac.in` address.
+It asks for the **email address** (this is the sign-in name), **full name** and a **password**
+twice. The password needs at least 10 characters and can't be too common or too similar to
+the name. Sign in at https://csisdata.bits-pilani.ac.in/assets/ with that email and password.
 
-## 4. Check it works
+### B2. Add the HoD and faculty (in the portal)
+
+As Admin, go to **People**:
+
+- **Add person:** email, full name, role (Faculty / HoD / Admin).
+- **Add many:** paste one person per line, e.g. `Ravi Kumar, ravi.kumar@pilani.bits-pilani.ac.in`
+  (add `, HoD` for the HoD). Two columns pasted from Excel work too.
+
+The portal creates a **temporary password** for each person, such as `Kx7m-Qp4t-Wr9z`, and
+shows it **once**. Copy it, or print the page, and give each person their own. Only a
+hash is stored, so nobody can look a password up later, the Admin included.
+
+At their first sign-in each person **must choose their own password** before they can do
+anything else. With Google sign-in on (part C), people can skip passwords entirely and
+use **Continue with Google**.
+
+### B3. Forgotten passwords
+
+- **In the portal (usual way):** Admin → **People** → the person's **⋯** menu → **Reset
+  password**. A new temporary password is shown once; they choose their own at the next sign-in.
+- **On the server**, e.g. when the only Admin forgot theirs:
+
+  ```bash
+  cd /srv/asset-portal/app
+  sudo -u portal /srv/asset-portal/venv/bin/python manage.py changepassword ravi.kumar@pilani.bits-pilani.ac.in
+  ```
+
+  Use the **email address**; `changepassword admin` fails with *user does not exist*.
+- **Make someone an Admin from the server:**
+
+  ```bash
+  sudo -u portal /srv/asset-portal/venv/bin/python manage.py shell -c "from apps.accounts.models import User; User.objects.filter(email='ravi.kumar@pilani.bits-pilani.ac.in').update(role='ADMIN', is_staff=True, is_superuser=True)"
+  ```
+
+### B4. Locked out
+
+After **5 wrong passwords** an account is locked for **15 minutes** (per account, so one person
+can't lock out the whole campus network). It unlocks by itself. To unlock it now:
 
 ```bash
-systemctl status asset-portal --no-pager      # should say "active (running)"
-curl -s -H "Host: assets.csis.pilani.bits-pilani.ac.in" http://127.0.0.1/healthz/   # {"status": "ok"}
+cd /srv/asset-portal/app
+sudo -u portal /srv/asset-portal/venv/bin/python manage.py axes_reset_username ravi.kumar@pilani.bits-pilani.ac.in
 ```
 
-Open `http://assets.csis.pilani.bits-pilani.ac.in/` in a browser and sign in.
-Then go to **People** and add the HoD and faculty (paste a list with **Add many**).
+### B5. People leaving
 
-## 5. Look around the settings
+**People → ⋯ → Deactivate.** They can't sign in (by password or Google), but their records
+keep their name. Accounts are never deleted. **Reactivate** brings them back.
 
-`/srv/asset-portal/app/.env` holds all settings. After editing it, run
-`sudo systemctl restart asset-portal`.
+### B6. Server-side secrets
 
-| Setting | Meaning |
+These are all in `/srv/asset-portal/app/.env`, which only the `portal` user can read (`chmod 600`):
+
+| Secret | Notes |
 |---|---|
-| `ALLOWED_HOSTS` | host name(s)/IP the site answers to, comma-separated |
-| `CSRF_TRUSTED_ORIGINS` | the same, with `http://` / `https://` |
-| `SECURE_COOKIES` | `True` once HTTPS works (step 6) |
-| `SECURE_HSTS_SECONDS` | leave `0` until HTTPS has worked for a while; then `31536000` |
-| `ALLOWED_EMAIL_DOMAINS` | only these email domains can have accounts |
-| `BACKUP_KEEP_DAYS` | how many days of nightly backups to keep |
-| `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | shown in the sidebar and page titles |
-| `PORTAL_BASE_URL` | the portal's real address, e.g. `https://assets.csis…`; printed into QR labels. Set it before printing any |
-| `PUBLIC_UNIT_PAGES` | `True` (default): scanning a label shows anyone the unit's basic card. `False`: sign-in first |
-| `MAX_UPLOAD_MB` | largest bill / log attachment accepted, per file (default 50). Raise Nginx's `client_max_body_size` to match |
-| `BULK_UPLOAD_MAX_MB` | largest bulk-upload spreadsheet (default 10) |
+| `SECRET_KEY` | made by the setup script. Never share or commit it. Changing it signs everyone out |
+| `GOOGLE_CLIENT_SECRET` | part C |
+| `EMAIL_HOST_PASSWORD` | part D (an app password, not anyone's real password) |
 
-## 6. Turn on HTTPS
+Edit it with `sudo nano /srv/asset-portal/app/.env`, then **always** run
+`sudo systemctl restart asset-portal`. `.env` is not in Git and not in the portal's backups;
+keep a copy somewhere safe (e.g. the department's password manager).
 
-**A. Certificate from IT.** Copy the files to `/etc/ssl/asset-portal/` (`fullchain.pem`, `privkey.pem`),
-then in `/etc/nginx/sites-available/asset-portal.conf` uncomment the `listen 443`, `ssl_certificate*`
-and `return 301` lines.
+---
 
-**B. Let's Encrypt (server reachable from the internet):**
+## Part C: Sign in with Google
+
+People click **Continue with Google** on the sign-in page and pick their BITS account.
+The rules:
+
+- Only people **already added in People** can get in; Google sign-in never creates accounts,
+  and their role still comes from the portal.
+- The Google account must be a **BITS Google Workspace account** at `pilani.bits-pilani.ac.in`.
+  A personal Gmail address is refused, and so is a personal Google account that was
+  registered with a BITS address.
+- Deactivated people are refused.
+- Passwords keep working alongside Google.
+
+Until the two settings below are filled in, the button shows a *coming soon* note.
+
+### C1. Create the Google credentials (once)
+
+Ideally someone from IT with access to the BITS Google Cloud organisation does this, so the
+app can be marked **Internal**.
+
+1. Open **https://console.cloud.google.com/** while signed in with a BITS account.
+   Create a project (top bar → project picker → **New project**), e.g. `csis-asset-inventory`.
+   If an *Organisation* field appears, choose `bits-pilani.ac.in`.
+2. Go to **Google Auth Platform** (search for "Google Auth Platform", or
+   *APIs & Services → OAuth consent screen* in older consoles) → **Get started**:
+   - **App name:** `CSIS Asset Inventory`
+   - **User support email:** your BITS email
+   - **Audience:** **Internal** (only BITS accounts can use it, and Google doesn't need to review
+     the app). If *Internal* isn't offered, the project isn't inside the BITS organisation:
+     choose **External** and later **Publish app**. The portal still refuses non-BITS accounts.
+   - **Contact email:** your BITS email → **Create**
+3. **Data access** (or *Scopes*): nothing to add. The portal asks only for `openid`, `email`
+   and `profile`, which need no review.
+4. **Clients** → **Create client**:
+   - **Application type:** Web application
+   - **Name:** `Asset portal on csisdata`
+   - **Authorised JavaScript origins:** leave empty
+   - **Authorised redirect URIs** → **Add URI** → exactly:
+
+     ```
+     https://csisdata.bits-pilani.ac.in/assets/accounts/google/callback/
+     ```
+
+     (`https`, `/assets`, and the slash at the end all matter.)
+   - **Create.** Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and the
+     **Client secret** (starts with `GOCSPX-`). Google shows the secret only once; if you lose it,
+     add a new secret to the same client.
+
+### C2. Put them in `.env`
 
 ```bash
-sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d assets.csis.pilani.bits-pilani.ac.in --redirect
+sudo nano /srv/asset-portal/app/.env
 ```
 
-Then, either way:
+```ini
+GOOGLE_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxx
+```
 
 ```bash
-sudo nginx -t && sudo systemctl reload nginx
-sudo sed -i 's/^SECURE_COOKIES=.*/SECURE_COOKIES=True/' /srv/asset-portal/app/.env
 sudo systemctl restart asset-portal
 ```
 
-Open `https://…`; plain `http://` should now redirect. Re-run
-`sudo -u portal /srv/asset-portal/venv/bin/python manage.py check --deploy` from the app folder:
-only the HSTS warning should remain. After a couple of weeks without HTTPS problems you can
-set `SECURE_HSTS_SECONDS=31536000`.
+Optional settings (normally leave them out):
 
-Phones can only use the camera on the *Scan a label* page over HTTPS (browsers block the camera
-on plain `http://`). Until HTTPS is on, the page still works by uploading a photo of the label.
+| Setting | Default | Meaning |
+|---|---|---|
+| `GOOGLE_REQUIRE_WORKSPACE` | `True` | refuse Google accounts that aren't managed by a Workspace (institute) |
+| `GOOGLE_HOSTED_DOMAINS` | empty | if set, the Workspace domain(s) allowed, e.g. `pilani.bits-pilani.ac.in`. Leave empty unless the institute's Workspace uses several domains |
 
-## 7. Backups
+### C3. Test
+
+Sign out, then click **Continue with Google** on the sign-in page and choose your BITS account.
+You should land on the dashboard. Errors are shown on the sign-in page; Google's own
+errors are in the [troubleshooting table](#troubleshooting).
+
+---
+
+## Part D: Warranty reminder emails
+
+Every morning at **09:00** the server checks warranties:
+
+- **Owners** get one email listing their items whose warranty ends in **60, 30 or 7 days**:
+  item, units, end date, warranty type, invoice, vendor and a link to the record.
+- **The HoD** gets one summary of the same items, with owner names.
+- Each reminder goes **once**. If the server was off, the missed reminder is sent the next
+  morning, never twice. If someone extends a warranty and updates the end date in the
+  portal, reminders start again for the new date.
+- Items whose units have all been disposed of or transferred out are skipped.
+
+Until email is set up, nothing is sent **and nothing is marked as sent**, so no reminder
+is lost.
+
+### D1. Choose how to send
+
+**Option 1: a BITS Google mailbox with an app password** (simplest)
+
+1. Use a department mailbox such as `csis.assets@pilani.bits-pilani.ac.in`, rather than a
+   person's own account.
+2. Sign in to it, turn on **2-Step Verification** (https://myaccount.google.com/security),
+   then open **https://myaccount.google.com/apppasswords**, name it `Asset portal` and
+   **Create**. Copy the 16-letter password and remove the spaces.
+   If the page says app passwords aren't available, the BITS Workspace admin has switched them
+   off. Ask IT to allow them for this mailbox, or use option 2.
+3. Settings:
+
+   ```ini
+   EMAIL_HOST=smtp.gmail.com
+   EMAIL_PORT=587
+   EMAIL_USE_TLS=True
+   EMAIL_HOST_USER=csis.assets@pilani.bits-pilani.ac.in
+   EMAIL_HOST_PASSWORD=abcdefghijklmnop
+   DEFAULT_FROM_EMAIL=CSIS Asset Inventory <csis.assets@pilani.bits-pilani.ac.in>
+   ```
+
+   The app password stops working if the mailbox's password is changed; then make a new one.
+
+**Option 2: the institute's SMTP relay** (IT's preferred route for servers)
+
+Ask IT to allow this server's IP address on the Google Workspace **SMTP relay**
+(`smtp-relay.gmail.com`) or the campus mail relay. They'll give you a host and port.
+Usually no username or password is needed:
+
+```ini
+EMAIL_HOST=smtp-relay.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+DEFAULT_FROM_EMAIL=CSIS Asset Inventory <csis.assets@pilani.bits-pilani.ac.in>
+```
+
+For port 465, use `EMAIL_PORT=465`, `EMAIL_USE_SSL=True` and `EMAIL_USE_TLS=False` instead.
+
+### D2. Optional settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `WARRANTY_REMINDER_DAYS` | `60,30,7` | days before the end date that reminders go out |
+| `WARRANTY_DIGEST_TO` | every active HoD | who gets the summary, e.g. `hod.csis@pilani.bits-pilani.ac.in,office.csis@pilani.bits-pilani.ac.in` |
+| `PORTAL_BASE_URL` | set by the setup script | the address used in the emails' links |
+
+### D3. Test
+
+```bash
+sudo systemctl restart asset-portal
+cd /srv/asset-portal/app
+PY="sudo -u portal /srv/asset-portal/venv/bin/python"
+
+$PY manage.py sendtestemail you@pilani.bits-pilani.ac.in   # 1. does email work at all?
+$PY manage.py send_warranty_reminders --dry-run            # 2. what would go out today (sends nothing)
+sudo systemctl start asset-portal-reminders                # 3. send today's reminders now (optional)
+journalctl -u asset-portal-reminders -n 20 --no-pager      #    …and see what it did
+systemctl list-timers asset-portal-reminders.timer         # next scheduled run
+```
+
+To see what a future day would send: `$PY manage.py send_warranty_reminders --dry-run --today 2027-03-01`.
+
+---
+
+## Part E: Running it
+
+### Settings in `.env`
+
+After any change: `sudo systemctl restart asset-portal`.
+
+| Setting | Meaning |
+|---|---|
+| `URL_PREFIX` | the path the portal lives under: `/assets`. Must match the Nginx snippet |
+| `PORTAL_BASE_URL` | full address: `https://csisdata.bits-pilani.ac.in/assets`. Used in QR labels and emails; set it before printing labels |
+| `ALLOWED_HOSTS` | host name(s) the site answers to |
+| `CSRF_TRUSTED_ORIGINS` | the same with `https://` |
+| `SECURE_COOKIES` | `True` (the site is HTTPS-only) |
+| `SECURE_HSTS_SECONDS` | keep `0`: HSTS is the main csisdata site's decision, not the portal's |
+| `ALLOWED_EMAIL_DOMAINS` | only these email domains can have accounts |
+| `PUBLIC_UNIT_PAGES` | `True`: scanning a label shows anyone the unit's basic card. `False`: sign-in first |
+| `MAX_UPLOAD_MB` / `BULK_UPLOAD_MAX_MB` | largest bill or attachment (50) / bulk spreadsheet (10). Nginx allows 55 MB (`client_max_body_size` in the snippet) |
+| `BACKUP_KEEP_DAYS` | nightly backups kept (14) |
+| `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | shown in the sidebar, page titles and emails |
+| `GOOGLE_*` | part C |
+| `EMAIL_*`, `DEFAULT_FROM_EMAIL`, `WARRANTY_*` | part D |
+
+### Backups
 
 - **Automatic:** every night at 02:30 into `/srv/asset-portal/backups/`
-  (`portal-backup-<date>.tar.gz`: database + all bills; 14 days kept, owner-only).
-- **Now:** `sudo systemctl start asset-portal-backup`, or
-  `sudo -u portal /srv/asset-portal/venv/bin/python manage.py portal_backup` from the app folder.
-- **Check the timer:** `systemctl list-timers asset-portal-backup.timer`
-- **Off-server copy (strongly recommended):** a backup on the same disk doesn't survive a disk failure.
-  Give the `portal` user an SSH key for another machine and run nightly after the backup:
+  (`portal-backup-<date>.tar.gz`: database and every bill; 14 days kept, owner-only).
+- **Now:** `sudo systemctl start asset-portal-backup`
+- **Check:** `systemctl list-timers asset-portal-backup.timer` and `ls -lh /srv/asset-portal/backups/`
+- **Off-server copy (strongly recommended):** a backup on the same disk doesn't survive a disk
+  failure. Ask IT to include `/srv/asset-portal/backups/` in their backups, or copy them
+  nightly to another machine:
 
   ```bash
   sudo -u portal mkdir -p -m 700 /srv/asset-portal/.ssh
@@ -148,32 +468,32 @@ on plain `http://`). Until HTTPS is on, the page still works by uploading a phot
   # 30 3 * * * bash /srv/asset-portal/app/deploy/scripts/offsite-copy.sh backupuser@10.1.2.3:/backups/asset-portal/
   ```
 
-  Or ask IT to include `/srv/asset-portal/backups/` in their regular backup.
-
-### Restoring
+**Restoring:**
 
 ```bash
 sudo systemctl stop asset-portal
 cd /srv/asset-portal/app
-sudo -u portal /srv/asset-portal/venv/bin/python manage.py portal_restore /srv/asset-portal/backups/portal-backup-2026-11-21_023000.tar.gz
+sudo -u portal /srv/asset-portal/venv/bin/python manage.py portal_restore /srv/asset-portal/backups/portal-backup-2026-12-01_023000.tar.gz
 sudo systemctl start asset-portal
 ```
 
-The current database is kept as `db.sqlite3.before-restore-<time>` and the backup is
-integrity-checked before anything is replaced.
+The current database is kept as `db.sqlite3.before-restore-<time>`, and the backup is
+checked before anything is replaced.
 
-## 8. Updating to a new version
+### Updating to a new version
 
-After pushing to GitHub:
+After new code is pushed to GitHub:
 
 ```bash
 sudo bash /srv/asset-portal/app/deploy/scripts/update.sh
 ```
 
-It takes a backup, pulls, installs packages, migrates, collects static files, checks the
-configuration and restarts gracefully, then confirms the site answers.
+It takes a backup, pulls, installs packages, migrates the database, collects static files,
+installs any new timers, restarts without dropping requests and checks that the portal
+answers. If you add or change a path, re-run `setup.sh` with the new address too;
+it refreshes the Nginx snippet and keeps your `.env`.
 
-## 9. Day-to-day
+### Day-to-day
 
 | Task | Command |
 |---|---|
@@ -182,36 +502,48 @@ configuration and restarts gracefully, then confirms the site answers.
 | App log file | `tail -f /srv/asset-portal/logs/portal.log` |
 | Nginx errors | `sudo tail -f /var/log/nginx/error.log` |
 | Restart | `sudo systemctl restart asset-portal` |
+| Timers | `systemctl list-timers 'asset-portal*'` |
+| Reminder log | `journalctl -u asset-portal-reminders -n 50` |
 | Disk space | `df -h /srv` and `du -sh /srv/asset-portal/*` |
-| Locked-out user | sign in as Admin → *Technical admin* → Axes → Access attempts → delete the entry |
 | Django shell | `cd /srv/asset-portal/app && sudo -u portal /srv/asset-portal/venv/bin/python manage.py shell` |
 
-**Space:** a bill is typically 0.2–1 MB, so the 100 GB disk holds well over 50,000 bills plus
-14 days of backups. Keep an eye on `df -h` once a term.
-
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Likely cause / fix |
 |---|---|
-| **502 Bad Gateway** | the app isn't running: `systemctl status asset-portal`, then `journalctl -u asset-portal -n 50` |
-| **400 Bad Request** | the host name isn't in `ALLOWED_HOSTS` in `.env` |
-| **403 CSRF failed** on forms | the address in the browser (with `http://`/`https://`) isn't in `CSRF_TRUSTED_ORIGINS` |
-| Page unstyled | static files missing: `sudo -u portal …/python manage.py collectstatic --noinput`, check the `/static/` path in the Nginx file |
-| Bills give 404 for everyone | Nginx can't read `data/media`: `id www-data` must list the `portal` group, then `sudo systemctl restart nginx` |
-| **413 Request Entity Too Large** | file bigger than 55 MB (`client_max_body_size` in the Nginx file; keep it a little above `MAX_UPLOAD_MB`) |
-| `nginx -t` fails on `[::]:80` | the server has IPv6 disabled: keep the `[::]` lines commented out |
-| Can't sign in after HTTPS change | `SECURE_COOKIES=True` but still browsing over `http://`: use `https://` |
+| `/assets/` gives **404** from the csisdata site | the `include snippets/asset-portal-locations.conf;` line is missing or in the wrong `server` block (it must be the `listen 443` one). Fix, then `sudo nginx -t && sudo systemctl reload nginx` |
+| `nginx -t`: **duplicate location "/assets/"** | the csisdata site already has an `/assets` location: remove it, or use another path (re-run `setup.sh https://…/inventory`) |
+| `nginx -t`: **duplicate upstream "asset_portal"** | both the snippet setup and the full-site file are installed: `sudo rm /etc/nginx/sites-enabled/asset-portal.conf` |
+| **502 Bad Gateway** | the portal isn't running: `systemctl status asset-portal`, then `journalctl -u asset-portal -n 50` |
+| Page has **no styling** | `/assets/static/` isn't served: check the snippet is included, then `ls /srv/asset-portal/app/staticfiles/` (else run `collectstatic`) and `sudo tail /var/log/nginx/error.log` |
+| Links or sign-in go to `csisdata…/accounts/…` (without `/assets`) | `URL_PREFIX=/assets` is missing from `.env`: add it and restart |
+| **400 Bad Request** | the host name isn't in `ALLOWED_HOSTS` |
+| **403 CSRF verification failed** | `https://csisdata.bits-pilani.ac.in` isn't in `CSRF_TRUSTED_ORIGINS` |
+| Signed out straight after signing in | `SECURE_COOKIES=True` but the page was opened over `http://`: use `https://` |
+| Bills give **404** for everyone | Nginx can't read `data/media`: `id www-data` must list `portal`, then `sudo systemctl restart nginx` |
+| **413 Request Entity Too Large** | the file is over 55 MB (`client_max_body_size` in the snippet) |
+| Google: **Error 400: redirect_uri_mismatch** | the redirect URI in Google's console must be exactly `https://csisdata.bits-pilani.ac.in/assets/accounts/google/callback/` |
+| Google: **Access blocked … can only be used within its organisation** | the account picked isn't a BITS account (the app is *Internal*) |
+| Google: *There is no portal account for …* | add the person in **People** with that exact email |
+| Google button says *coming soon* | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are empty, or the service wasn't restarted |
+| `sendtestemail`: **Username and Password not accepted** | use an **app password**, not the mailbox password; check 2-Step Verification is on |
+| `sendtestemail` hangs or **Connection refused** | the server can't reach port 587 outside: ask IT to open it, or use their relay |
+| Reminders: *Email isn't set up* | `EMAIL_HOST` is empty in `.env` |
+| Phone camera doesn't start on *Scan a label* | the page must be opened over `https://`; uploading a photo of the label always works |
 
-## Files in `deploy/`
+### Files in `deploy/`
 
 | File | Installed to |
 |---|---|
+| `nginx/asset-portal-upstream.conf` | `/etc/nginx/conf.d/` (where the portal listens) |
+| `nginx/asset-portal-locations.conf` | `/etc/nginx/snippets/` (the `/assets/` rules; included in the csisdata site) |
+| `nginx/asset-portal.conf` | `/etc/nginx/sites-available/`: only when the portal has its own host name |
 | `gunicorn.conf.py` | used in place by the service |
-| `systemd/asset-portal.service` | `/etc/systemd/system/` |
-| `systemd/asset-portal-backup.service`, `.timer` | `/etc/systemd/system/` |
-| `nginx/asset-portal.conf` | `/etc/nginx/sites-available/` (host name filled in) |
-| `scripts/setup.sh` | first-time setup |
-| `scripts/update.sh` | deploy a new version |
+| `systemd/asset-portal.service` | the site |
+| `systemd/asset-portal-backup.service`, `.timer` | nightly backup, 02:30 |
+| `systemd/asset-portal-reminders.service`, `.timer` | warranty emails, 09:00 |
+| `scripts/setup.sh` | first-time setup (`setup.sh https://host/path`) |
+| `scripts/update.sh` | install a new version |
 | `scripts/offsite-copy.sh` | copy backups to another machine |
 
 ---

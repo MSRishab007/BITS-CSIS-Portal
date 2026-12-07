@@ -1,0 +1,5 @@
+{% for r in rows %}- {{ r.item.item_name }}{% if r.units > 1 %} ({{ r.units }} units){% endif %}
+  Warranty{% if r.item.warranty_type %} ({{ r.item.warranty_type }}){% endif %} ends {{ r.item.warranty_end_date|date:"j M Y" }} - {% if r.days_left == 0 %}today{% else %}in {{ r.days_left }} day{{ r.days_left|pluralize }}{% endif %}
+  {{ r.item.purchase.reference }}{% if r.item.purchase.vendor %} · {{ r.item.purchase.vendor }}{% endif %}{% if show_owner %} · {{ r.item.purchase.owner.full_name }}{% endif %}
+  {{ r.url }}
+{% endfor %}

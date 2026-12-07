@@ -1,15 +1,32 @@
 #!/usr/bin/env bash
-# First-time setup on Ubuntu 22.04 / 24.04. Run from the cloned repository:
+# First-time setup on Ubuntu 22.04 / 24.04. Run from the cloned repository,
+# giving the address people will open:
 #
-#   sudo bash deploy/scripts/setup.sh assets.example.bits-pilani.ac.in
+#   sudo bash deploy/scripts/setup.sh https://csisdata.bits-pilani.ac.in/assets
 #
-# (use the server's IP address instead of a host name for an intranet-only
-# start). Safe to run again: existing .env, database and bills are kept.
+# * With a path (/assets): the portal is added to the EXISTING Nginx site for
+#   that host name. Other sites and applications on the server are not
+#   touched; you add one `include` line to that site (the script tells you
+#   where). See DEPLOYMENT.md, part A.
+# * Without a path (https://assets.example.ac.in or an IP address): the portal
+#   gets a server block of its own.
+#
+# Safe to run again: existing .env, database and bills are kept.
 set -euo pipefail
 
-HOST="${1:-}"
-if [[ -z "$HOST" ]]; then echo "Usage: sudo bash deploy/scripts/setup.sh <host name or IP>"; exit 1; fi
+URL="${1:-}"
+if [[ -z "$URL" ]]; then echo "Usage: sudo bash deploy/scripts/setup.sh https://<host>[/<path>]"; exit 1; fi
 if [[ $EUID -ne 0 ]]; then echo "Please run with sudo."; exit 1; fi
+
+# Split https://host/path into its parts.
+[[ "$URL" == *"://"* ]] || URL="http://$URL"
+SCHEME="${URL%%://*}"
+REST="${URL#*://}"
+HOST="${REST%%/*}"
+PREFIX=""
+if [[ "$REST" == */* ]]; then PREFIX="/${REST#*/}"; PREFIX="${PREFIX%/}"; fi
+BASE_URL="$SCHEME://$HOST$PREFIX"
+echo "Portal address: $BASE_URL/   (host $HOST, path '${PREFIX:-/}')"
 
 BASE=/srv/asset-portal
 APP=$BASE/app
@@ -43,8 +60,10 @@ if [[ ! -f "$APP/.env" ]]; then
 SECRET_KEY=$SECRET
 DEBUG=False
 ALLOWED_HOSTS=$HOST
-CSRF_TRUSTED_ORIGINS=http://$HOST,https://$HOST
-SECURE_COOKIES=False
+CSRF_TRUSTED_ORIGINS=https://$HOST,http://$HOST
+SECURE_COOKIES=$([[ $SCHEME == https ]] && echo True || echo False)
+URL_PREFIX=$PREFIX
+PORTAL_BASE_URL=$BASE_URL
 ALLOWED_EMAIL_DOMAINS=pilani.bits-pilani.ac.in
 DEPARTMENT_NAME="Department of Computer Science & Information Systems"
 DEPARTMENT_SHORT=CSIS
@@ -57,6 +76,22 @@ BEHIND_PROXY=True
 SERVE_BILLS_WITH_NGINX=True
 STATIC_MANIFEST=True
 SECURE_HSTS_SECONDS=0
+MAX_UPLOAD_MB=50
+BULK_UPLOAD_MAX_MB=10
+
+# ---- Sign in with Google (DEPLOYMENT.md, part C). Off while empty. ----
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# ---- Email for warranty reminders (DEPLOYMENT.md, part D). Off while EMAIL_HOST is empty. ----
+EMAIL_HOST=
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+DEFAULT_FROM_EMAIL=
+WARRANTY_REMINDER_DAYS=60,30,7
+WARRANTY_DIGEST_TO=
 ENV
   chown portal:portal "$APP/.env"; chmod 600 "$APP/.env"
   echo "    created $APP/.env"
@@ -71,19 +106,45 @@ sudo -u portal "$BASE/venv/bin/python" manage.py collectstatic --noinput -v0
 sudo -u portal "$BASE/venv/bin/python" manage.py check --deploy || true
 
 echo "==> Services"
-cp deploy/systemd/asset-portal.service deploy/systemd/asset-portal-backup.service deploy/systemd/asset-portal-backup.timer /etc/systemd/system/
+cp deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now asset-portal asset-portal-backup.timer
+systemctl enable --now asset-portal asset-portal-backup.timer asset-portal-reminders.timer
 
 echo "==> Nginx"
-sed "s/assets.example.bits-pilani.ac.in/$HOST/" deploy/nginx/asset-portal.conf > /etc/nginx/sites-available/asset-portal.conf
-ln -sf /etc/nginx/sites-available/asset-portal.conf /etc/nginx/sites-enabled/asset-portal.conf
-rm -f /etc/nginx/sites-enabled/default
-nginx -t
-systemctl restart nginx   # restart (not reload) so the new group membership applies
+if [[ -n "$PREFIX" ]]; then
+  # Add to the existing site for $HOST; don't touch anything else.
+  cp deploy/nginx/asset-portal-upstream.conf /etc/nginx/conf.d/asset-portal-upstream.conf
+  mkdir -p /etc/nginx/snippets
+  sed "s#/assets#$PREFIX#g" deploy/nginx/asset-portal-locations.conf > /etc/nginx/snippets/asset-portal-locations.conf
+  if grep -rqs "asset-portal-locations.conf" /etc/nginx/sites-enabled /etc/nginx/conf.d; then
+    nginx -t && systemctl reload nginx
+    INCLUDE_DONE=yes
+  else
+    SITE=$(grep -rls "server_name[^;]*\b$HOST\b" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | head -1 || true)
+    nginx -t
+    INCLUDE_DONE=no
+  fi
+else
+  sed "s/assets.example.bits-pilani.ac.in/$HOST/" deploy/nginx/asset-portal.conf > /etc/nginx/sites-available/asset-portal.conf
+  ln -sf /etc/nginx/sites-available/asset-portal.conf /etc/nginx/sites-enabled/asset-portal.conf
+  nginx -t
+  systemctl reload nginx
+  INCLUDE_DONE=yes
+fi
 
 echo
 echo "Done. Next:"
-echo "  1. Create your account:  cd $APP && sudo -u portal $BASE/venv/bin/python manage.py createsuperuser"
-echo "  2. Open http://$HOST/ and sign in."
-echo "  3. Set up HTTPS (DEPLOYMENT.md, step 6)."
+step=1
+if [[ "$INCLUDE_DONE" == no ]]; then
+  echo "  $step. Add this line inside the  server { ... }  block for $HOST (the one with 'listen 443'):"
+  echo "         include snippets/asset-portal-locations.conf;"
+  echo "     ${SITE:+It is probably in: $SITE}"
+  echo "     then:  sudo nginx -t && sudo systemctl reload nginx"
+  step=$((step+1))
+fi
+echo "  $step. Create the first Admin (sign in with this email):"
+echo "         cd $APP && sudo -u portal $BASE/venv/bin/python manage.py createsuperuser"
+step=$((step+1))
+echo "  $step. Open $BASE_URL/ and sign in."
+[[ -z "$PREFIX" ]] && echo "  $((step+1)). Set up HTTPS (DEPLOYMENT.md)."
+echo "  Optional: Google sign-in and warranty emails - DEPLOYMENT.md, parts C and D."

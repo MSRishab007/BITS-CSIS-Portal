@@ -36,6 +36,7 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.catalog.models import Venue
+from apps.core.links import absolute_url
 
 from .asset_views import AssetFilter
 from .forms import CloseRepairForm, UnitEventForm
@@ -76,9 +77,7 @@ def _can_edit(user, unit) -> bool:
 def unit_url(request, unit) -> str:
     """Absolute address the QR code opens (/u/<public code>/). PORTAL_BASE_URL
     wins when set, so labels printed from any machine point at the real site."""
-    path = reverse("unit_public", args=[unit.public_token])
-    base = getattr(settings, "PORTAL_BASE_URL", "").rstrip("/")
-    return f"{base}{path}" if base else request.build_absolute_uri(path)
+    return absolute_url(reverse("unit_public", args=[unit.public_token]), request)
 
 
 def qr_svg(url: str) -> str:

@@ -1,0 +1,16 @@
+# /etc/systemd/system/asset-portal-reminders.service
+# One run of the warranty reminder emails (started by the timer below, or by hand:
+#   sudo systemctl start asset-portal-reminders ; journalctl -u asset-portal-reminders)
+[Unit]
+Description=Warranty reminder emails for the CSIS Asset Inventory
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=portal
+Group=portal
+WorkingDirectory=/srv/asset-portal/app
+EnvironmentFile=/srv/asset-portal/app/.env
+ExecStart=/srv/asset-portal/venv/bin/python manage.py send_warranty_reminders
+Nice=10

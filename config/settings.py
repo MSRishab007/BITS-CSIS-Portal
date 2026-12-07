@@ -27,6 +27,20 @@ env = environ.Env(
     DEMO_MODE=(bool, False),
     PORTAL_BASE_URL=(str, ""),
     PUBLIC_UNIT_PAGES=(bool, True),
+    URL_PREFIX=(str, ""),
+    GOOGLE_CLIENT_ID=(str, ""),
+    GOOGLE_CLIENT_SECRET=(str, ""),
+    GOOGLE_HOSTED_DOMAINS=(list, []),
+    GOOGLE_REQUIRE_WORKSPACE=(bool, True),
+    EMAIL_HOST=(str, ""),
+    EMAIL_PORT=(int, 587),
+    EMAIL_HOST_USER=(str, ""),
+    EMAIL_HOST_PASSWORD=(str, ""),
+    EMAIL_USE_TLS=(bool, True),
+    EMAIL_USE_SSL=(bool, False),
+    DEFAULT_FROM_EMAIL=(str, ""),
+    WARRANTY_REMINDER_DAYS=(list, [60, 30, 7]),
+    WARRANTY_DIGEST_TO=(list, []),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -40,6 +54,13 @@ def _path(value: str) -> Path:
 # --------------------------------------------------------------------------
 # Core
 # --------------------------------------------------------------------------
+# Sub-path the portal is served under ("" = the root of the host name),
+# e.g. URL_PREFIX=/assets for https://csisdata.bits-pilani.ac.in/assets
+URL_PREFIX = env("URL_PREFIX").strip().rstrip("/")
+if URL_PREFIX and not URL_PREFIX.startswith("/"):
+    URL_PREFIX = "/" + URL_PREFIX
+FORCE_SCRIPT_NAME = URL_PREFIX or None
+
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
@@ -199,6 +220,36 @@ SILENCED_SYSTEM_CHECKS = [
 ALLOWED_EMAIL_DOMAINS = [d.strip().lower() for d in env("ALLOWED_EMAIL_DOMAINS") if d.strip()]
 
 # --------------------------------------------------------------------------
+# Email (warranty reminders). Without EMAIL_HOST, mail is printed to the log
+# instead of sent, so nothing breaks before SMTP is set up.
+# Test the settings with:  python manage.py sendtestemail you@pilani.bits-pilani.ac.in
+# --------------------------------------------------------------------------
+EMAIL_HOST = env("EMAIL_HOST").strip()
+EMAIL_BACKEND = ("django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+                 else "django.core.mail.backends.console.EmailBackend")
+EMAIL_PORT = env("EMAIL_PORT")
+EMAIL_HOST_USER = env("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
+EMAIL_USE_SSL = env("EMAIL_USE_SSL")
+EMAIL_USE_TLS = env("EMAIL_USE_TLS") and not EMAIL_USE_SSL
+EMAIL_TIMEOUT = 30
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL") or (
+    f"CSIS Asset Inventory <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "asset-portal@localhost")
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# Stages: a reminder this many days before a warranty ends (one email per stage).
+WARRANTY_REMINDER_DAYS = sorted({int(d) for d in env("WARRANTY_REMINDER_DAYS") if str(d).strip()}, reverse=True)
+# Who gets the department summary; empty = every active HoD.
+WARRANTY_DIGEST_TO = [e.strip().lower() for e in env("WARRANTY_DIGEST_TO") if e.strip()]
+
+# Sign in with Google (apps/accounts/google.py). Off until both are set.
+# Only existing, active portal users can sign in this way; the verified email
+# must be in ALLOWED_EMAIL_DOMAINS and (by default) a Google Workspace account.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID").strip()
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET").strip()
+GOOGLE_HOSTED_DOMAINS = [d.strip().lower() for d in env("GOOGLE_HOSTED_DOMAINS") if d.strip()]
+GOOGLE_REQUIRE_WORKSPACE = env("GOOGLE_REQUIRE_WORKSPACE")
+
+# --------------------------------------------------------------------------
 # Localisation
 # --------------------------------------------------------------------------
 LANGUAGE_CODE = "en-in"
@@ -237,7 +288,8 @@ if not env("SERVE_STATIC") and not DEBUG:
 MEDIA_ROOT = _path(env("MEDIA_ROOT", default="media"))
 MEDIA_URL = "/media/"
 SERVE_BILLS_WITH_NGINX = env("SERVE_BILLS_WITH_NGINX")
-NGINX_PROTECTED_PREFIX = "/protected-media/"  # must match the `internal` location in nginx
+# Must match the `internal` location in the Nginx file (deploy/nginx/).
+NGINX_PROTECTED_PREFIX = env("NGINX_PROTECTED_PREFIX", default=f"{URL_PREFIX}/protected-media/")
 
 BACKUP_DIR = _path(env("BACKUP_DIR", default="backups"))
 BACKUP_KEEP_DAYS = env("BACKUP_KEEP_DAYS")
@@ -260,6 +312,20 @@ SESSION_COOKIE_SECURE = SECURE_COOKIES
 CSRF_COOKIE_SECURE = SECURE_COOKIES
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 60 * 60 * 8  # one working day
+
+# --------------------------------------------------------------------------
+# Running under a sub-path, e.g. https://csisdata.bits-pilani.ac.in/assets
+# --------------------------------------------------------------------------
+# Nginx passes requests for /assets/... to the portal with the prefix removed;
+# URL_PREFIX=/assets (set near the top) makes every link, redirect and static
+# file include it again.
+# The portal's cookies are limited to that path and get their own names, so they
+# never mix with other applications on the same host name.
+if URL_PREFIX:
+    _cookie = URL_PREFIX.strip("/").replace("/", "_")
+    SESSION_COOKIE_PATH = CSRF_COOKIE_PATH = URL_PREFIX + "/"
+    SESSION_COOKIE_NAME = f"{_cookie}_sessionid"
+    CSRF_COOKIE_NAME = f"{_cookie}_csrftoken"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"

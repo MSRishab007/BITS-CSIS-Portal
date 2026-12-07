@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.urls import reverse_lazy
 
+from . import google
 from .forms import FirstPasswordChangeForm, LoginForm
 
 
@@ -15,6 +16,7 @@ class LoginView(auth_views.LoginView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["google_signin"] = google.enabled()
         if settings.DEMO_MODE:  # one-click sign-in buttons for the demo accounts
             context["demo_password"] = os.environ.get("DEMO_PASSWORD", "Demo-pass-2026")
             context["demo_accounts"] = [("ira.sundaram", "HoD"), ("kabir.malhotra", "Faculty"), ("admin", "Admin")]

@@ -382,7 +382,13 @@ Settings are read from environment variables or a `.env` file (see
 | `SERVE_BILLS_WITH_NGINX` | Serve bills via `X-Accel-Redirect` | off |
 | `SERVE_STATIC` | Serve static files from the application (hosts without Nginx) | off |
 | `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `LOG_DIR` | Operations | `backups`, `14`, `logs` |
-| `PORTAL_BASE_URL` | Address encoded in printed QR labels | the address in use |
+| `URL_PREFIX` | Path the portal is served under, e.g. `/assets` | empty (host root) |
+| `PORTAL_BASE_URL` | Full address used in QR labels and emails, e.g. `https://csisdata.bits-pilani.ac.in/assets` | the address in use |
+| `MAX_UPLOAD_MB`, `BULK_UPLOAD_MAX_MB` | Upload limits per file | `50`, `10` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google; off while empty | empty |
+| `GOOGLE_REQUIRE_WORKSPACE`, `GOOGLE_HOSTED_DOMAINS` | Accept only institute-managed Google accounts | `True`, any Workspace domain |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` | SMTP for reminders; off while `EMAIL_HOST` is empty | empty, `587`, TLS |
+| `WARRANTY_REMINDER_DAYS`, `WARRANTY_DIGEST_TO` | Reminder stages; summary recipients | `60,30,7`; every active HoD |
 | `PUBLIC_UNIT_PAGES` | Whether scanning a label shows its basic card without sign-in | `True` |
 | `DEMO_MODE`, `DEMO_PASSWORD` | Demonstration banner and sign-in helpers; **never enable in production** | off |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | Names shown in the interface | the CSIS department |
@@ -413,7 +419,7 @@ The suite runs on Linux and Windows.
 
 | Target | Purpose | Guide |
 |---|---|---|
-| College server (Ubuntu, Nginx, Gunicorn, systemd) | Production | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| College server: <https://csisdata.bits-pilani.ac.in/assets/> (Ubuntu, Nginx, Gunicorn, systemd) | Production | [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Render | Working demonstration with sample data | [DEPLOYMENT.md § Demo on Render](DEPLOYMENT.md#demo-on-render-before-the-college-server), `render.yaml` |
 | GitHub Pages | Read-only preview with sample data | `.github/workflows/pages.yml` |
 
@@ -422,9 +428,22 @@ The suite runs on Linux and Windows.
 Setup and updates are scripted:
 
 ```bash
-sudo bash deploy/scripts/setup.sh <hostname>     # once
-sudo bash deploy/scripts/update.sh               # each new version
+sudo bash deploy/scripts/setup.sh https://csisdata.bits-pilani.ac.in/assets   # once
+sudo bash deploy/scripts/update.sh                                             # each new version
 ```
+
+The portal can run under a path of an existing site (`URL_PREFIX=/assets`): Nginx
+forwards `/assets/…` with the prefix removed, Django adds it back to every link,
+redirect and static file (`FORCE_SCRIPT_NAME`), and the session and CSRF cookies
+are scoped to `/assets/` with their own names. The setup script installs an Nginx
+snippet for the existing server block rather than a site of its own.
+
+Sign-in with Google (OpenID Connect, BITS Workspace accounts only, existing users
+only) is turned on by `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Warranty reminder
+emails go out daily from a systemd timer (`manage.py send_warranty_reminders`):
+owners at 60, 30 and 7 days before the end date, plus a summary for the HoD; each
+stage is recorded so nothing is sent twice. DEPLOYMENT.md, parts B–D, covers
+accounts, passwords, Google and email.
 
 Backups run nightly through a systemd timer (`manage.py portal_backup`), producing
 one archive containing a consistent database copy and all bills.
@@ -487,8 +506,6 @@ render.yaml             Render Blueprint (demonstration)
 
 **Planned work**
 
-- Google Workspace sign-in (the account model already accommodates it)
-- email reminders before warranties expire
 - approval steps for handover and disposal (currently recorded, not approved in the portal)
 - multiple attachments per purchase
 

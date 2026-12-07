@@ -1,5 +1,6 @@
 import datetime
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.db.models import Count, Q, Sum
@@ -118,7 +119,11 @@ def _attention(user, today):
 @require_GET
 @login_required
 def help_page(request):
-    return render(request, "core/help.html")
+    from apps.accounts import google
+    return render(request, "core/help.html", {
+        "GOOGLE_SIGNIN": google.enabled(),
+        "EMAIL_ON": not settings.EMAIL_BACKEND.endswith("console.EmailBackend"),
+    })
 
 
 @require_GET

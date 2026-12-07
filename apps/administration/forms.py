@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
 from apps.accounts.models import Role, User
+from apps.accounts.forms import add_email_domain_button
 from apps.accounts.validators import validate_allowed_email_domain
 from apps.catalog.models import Category, CustomField, FundingSource, ItemType, Vendor, Venue
 
@@ -25,6 +26,7 @@ class PersonForm(forms.ModelForm):
         self.actor = actor
         self.fields["role"].choices = assignable_roles(actor)
         self.fields["username"].required = False
+        add_email_domain_button(self.fields["email"])
         if self.instance.pk and self.instance.pk == actor.pk:
             # You can't change your own role here.
             self.fields["role"].disabled = True

@@ -335,6 +335,101 @@
     (input.hidden ? input.closest("label") || input : input).insertAdjacentElement("afterend", err);
   }, true);
 
+  // ---------------------------------------------------------------- email domain
+  // Inputs marked data-email-domain="pilani.bits-pilani.ac.in" get:
+  //  * a button inside the field that adds the domain ("ravi" -> "ravi@pilani…"),
+  //    shown once something is typed and the address isn't complete yet;
+  //  * a greyed-out completion after "@" ("ravi@pi" + "lani.bits-pilani.ac.in")
+  //    that Tab or → accepts. Submitting with a half-typed domain completes it.
+  function setupEmailDomain(input) {
+    if (input.dataset.domainReady) return;
+    const domains = (input.dataset.emailDomain || "").split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
+    if (!domains.length) return;
+    input.dataset.domainReady = "1";
+
+    const wrap = document.createElement("span");
+    wrap.className = "email-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const ghost = document.createElement("span");
+    ghost.className = "email-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.innerHTML = '<span class="eg-typed"></span><span class="eg-rest"></span>';
+    const [typedEl, restEl] = ghost.children;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "domain-btn";
+    btn.tabIndex = -1;                       // keyboard users have Tab completion
+    btn.setAttribute("aria-label", `Add @${domains[0]}`);
+    btn.title = `Add @${domains[0]}`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>@${domains[0]}</span>`;
+    wrap.append(ghost, btn);
+
+    const parts = () => {
+      const v = input.value, at = v.indexOf("@");
+      return at < 0 ? { local: v, after: null } : { local: v.slice(0, at), after: v.slice(at + 1) };
+    };
+    // The rest of the domain to suggest, or "".
+    const suggestion = () => {
+      const { local, after } = parts();
+      if (after === null || !local.trim() || after.includes("@")) return "";
+      const typed = after.toLowerCase();
+      const d = domains.find((x) => x.startsWith(typed) && x !== typed);
+      return d ? d.slice(typed.length) : "";
+    };
+    const complete = (domain) => {
+      const local = parts().local.trim();
+      if (!local) { input.focus(); return; }
+      input.value = `${local}@${domain}`;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      try { input.setSelectionRange(input.value.length, input.value.length); } catch (err) { /* type=email: caret is already at the end */ }
+      wrap.classList.remove("just-done"); void wrap.offsetWidth; wrap.classList.add("just-done");
+      update();
+    };
+    const acceptSuggestion = () => {
+      const rest = suggestion();
+      if (!rest) return false;
+      const typed = parts().after.toLowerCase();
+      complete(domains.find((x) => x.startsWith(typed)));
+      return true;
+    };
+    function update() {
+      const v = input.value;
+      const { local, after } = parts();
+      const done = after !== null && domains.includes(after.trim().toLowerCase());
+      const showBtn = !!local.trim() && !done;
+      wrap.classList.toggle("has-btn", showBtn);
+      if (showBtn && !wrap.style.getPropertyValue("--dbtn-w")) wrap.style.setProperty("--dbtn-w", `${btn.offsetWidth}px`);
+      btn.disabled = !showBtn;
+      // Ghost text only while typing at the end of a field that isn't scrolled.
+      // (type=email inputs don't report the caret: assume it's at the end)
+      const atEnd = input.selectionStart === null || (input.selectionStart === v.length && input.selectionEnd === v.length);
+      const rest = document.activeElement === input && atEnd ? suggestion() : "";
+      typedEl.textContent = v;
+      restEl.textContent = rest;
+      wrap.classList.toggle("has-ghost", !!rest && input.scrollWidth <= input.clientWidth);
+    }
+
+    btn.addEventListener("mousedown", (e) => e.preventDefault());   // keep focus in the field
+    btn.addEventListener("click", () => {
+      const typed = (parts().after || "").toLowerCase();
+      complete(domains.find((x) => typed && x.startsWith(typed)) || domains[0]);
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Tab" && !e.shiftKey && wrap.classList.contains("has-ghost")) { if (acceptSuggestion()) e.preventDefault(); }
+      else if (e.key === "ArrowRight" && wrap.classList.contains("has-ghost")) { if (acceptSuggestion()) e.preventDefault(); }
+      else if (e.key === "Enter") acceptSuggestion();                 // complete, then submit as usual
+    });
+    ["input", "focus", "blur", "keyup", "click", "select"].forEach((ev) => input.addEventListener(ev, update));
+    input.addEventListener("scroll", update);
+    input.form?.addEventListener("submit", () => { acceptSuggestion(); }, true);
+    update();
+  }
+  const initEmailDomains = (root) => (root || document).querySelectorAll?.("input[data-email-domain]").forEach(setupEmailDomain);
+  document.addEventListener("DOMContentLoaded", () => initEmailDomains());
+  document.addEventListener("htmx:load", (e) => initEmailDomains(e.detail?.elt));
+
   // ---------------------------------------------------------------- live search
   // Highlight the searched words in the result rows (invoice, vendor, faculty,
   // what-matched note), dim the old results while new ones load, and let "/"

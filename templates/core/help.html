@@ -28,7 +28,7 @@
     <section class="card help-sec" id="start">
       <h2><span class="help-num">1</span> Getting started</h2>
       <ul>
-        <li>Sign in with your username or BITS email. Your first password is given by an Admin; you'll be asked to change it.</li>
+        <li>Sign in with your username or BITS email. Your first password is given by an Admin; you'll be asked to change it.{% if GOOGLE_SIGNIN %} Or use <em>Continue with Google</em> with your BITS Google account; no password needed.{% endif %}</li>
         <li>{% if user.can_view_all_records %}You can see every faculty member's records.{% else %}You see only the purchases you recorded or that were recorded for you.{% endif %}</li>
         <li>The <strong>Dashboard</strong> shows this financial year (1 April – 31 March) and anything that needs attention.</li>
       </ul>
@@ -102,6 +102,7 @@
         <details><summary>I made a mistake. Can I fix it?</summary><p>Yes: open the invoice and click <em>Edit</em>, or <em>Edit units</em> for per-unit details. Every change is kept in the change history with who and when.</p></details>
         <details><summary>The portal says a serial number is already recorded.</summary><p>Serial numbers and asset tags are unique across the portal so a machine can't be entered twice. The message says where it's recorded.</p></details>
         <details><summary>Why can't I lower an item's quantity?</summary><p>The units that would be removed already have details (IP, serial…). Remove the right units on the Units page instead.</p></details>
+        <details><summary>Will I be reminded before a warranty ends?</summary><p>Yes{% if not EMAIL_ON %}, once the department has set up email{% endif %}: you get an email 60, 30 and 7 days before the warranty on any of your items ends, and the HoD gets a summary. If the warranty is extended, update its end date on the item; reminders then follow the new date.</p></details>
         <details><summary>I'm locked out.</summary><p>Five wrong passwords lock the account for 15 minutes. Ask an Admin to reset your password if you've forgotten it.</p></details>
       </div>
     </section>

@@ -14,13 +14,13 @@
   <nav class="help-toc" aria-label="On this page">
     <span class="help-toc-ink" :style="ink"></span>
     <a href="#start" :class="active === 'start' && 'on'">Getting started</a>
-    <a href="#purchase" :class="active === 'purchase' && 'on'">Recording a purchase</a>
+    <a href="#purchase" :class="active === 'purchase' && 'on'">Adding an item</a>
     <a href="#existing" :class="active === 'existing' && 'on'">Equipment without a bill</a>
     <a href="#units" :class="active === 'units' && 'on'">Units: serials, IPs, location</a>
     <a href="#bulk" :class="active === 'bulk' && 'on'">Bulk upload</a>
     <a href="#register" :class="active === 'register' && 'on'">Asset register &amp; stock check</a>
     <a href="#analytics" :class="active === 'analytics' && 'on'">Analytics &amp; export</a>
-    {% if user.can_manage_faculty %}<a href="#manage" :class="active === 'manage' && 'on'">For HoD &amp; Admin</a>{% endif %}
+    {% if user.can_view_people %}<a href="#manage" :class="active === 'manage' && 'on'">For HoD &amp; Admin</a>{% endif %}
     <a href="#faq" :class="active === 'faq' && 'on'">Questions</a>
   </nav>
 
@@ -28,19 +28,19 @@
     <section class="card help-sec" id="start">
       <h2><span class="help-num">1</span> Getting started</h2>
       <ul>
-        <li>Sign in with your username or BITS email. Your first password is given by the HoD or Admin; you'll be asked to change it.</li>
+        <li>Sign in with your username or BITS email. Your first password is given by an Admin; you'll be asked to change it.</li>
         <li>{% if user.can_view_all_records %}You can see every faculty member's records.{% else %}You see only the purchases you recorded or that were recorded for you.{% endif %}</li>
         <li>The <strong>Dashboard</strong> shows this financial year (1 April – 31 March) and anything that needs attention.</li>
       </ul>
     </section>
 
     <section class="card help-sec" id="purchase">
-      <h2><span class="help-num">2</span> Recording a purchase</h2>
+      <h2><span class="help-num">2</span> Adding an item</h2>
       <ol>
-        <li>Click <strong>New purchase</strong>. Enter the invoice number, vendor, dates and bill amount. Start typing a vendor to pick an existing one, or type a new name.</li>
+        <li>Click <strong>New item</strong>. Enter the invoice number, vendor, dates and bill amount. Start typing a vendor to pick an existing one, or type a new name.</li>
         <li>Add one row per kind of item. Several identical units? Set the <strong>quantity</strong> and list their serial numbers, one per line.</li>
         <li>For computers and servers, fill the <strong>hardware specification</strong> (CPU, RAM, GPU, storage). It feeds the compute-capacity figures.</li>
-        <li>Attach the bill as a PDF or photo if you have it, then <strong>Save</strong>.</li>
+        <li>Attach the bill as a PDF or photo (up to {{ MAX_UPLOAD_MB }} MB) if you have it, then <strong>Save</strong>.</li>
       </ol>
       <p class="help-tip">Already recorded this invoice? Type its number: the box offers your past invoices so you can add items to them instead.</p>
     </section>
@@ -85,12 +85,12 @@
       <p>Choose a period and any categories or funding sources. Click a bar or slice to narrow to it. <em>Export to Excel</em> downloads exactly what's shown.</p>
     </section>
 
-    {% if user.can_manage_faculty %}
+    {% if user.can_view_people %}
     <section class="card help-sec" id="manage">
       <h2><span class="help-num">8</span> For HoD &amp; Admin</h2>
       <ul>
-        <li><a href="{% url 'administration:people' %}">People</a>: add faculty one by one or paste a list. The portal makes a password and shows it once; reset it from the same page.</li>
-        <li><a href="{% url 'administration:lookups_home' %}">Lists &amp; fields</a>: categories, types, funding sources, venues, vendors and custom fields. Entries are hidden, never deleted, so old records stay correct.</li>
+        <li><a href="{% url 'administration:people' %}">People</a>: everyone with an account, their role and last sign-in. The HoD can view this list; only an Admin adds people (one by one or by pasting a list), resets passwords or deactivates accounts.</li>
+        <li><a href="{% url 'administration:lookups_home' %}">Lists &amp; fields</a>: categories, types, funding sources, venues, vendors and custom fields. The HoD can view them; only an Admin adds or changes them. Entries are hidden, never deleted, so old records stay correct.</li>
         <li>Recording for someone else: choose them under <em>Purchased by</em> on the form.</li>
       </ul>
     </section>
@@ -102,7 +102,7 @@
         <details><summary>I made a mistake. Can I fix it?</summary><p>Yes: open the invoice and click <em>Edit</em>, or <em>Edit units</em> for per-unit details. Every change is kept in the change history with who and when.</p></details>
         <details><summary>The portal says a serial number is already recorded.</summary><p>Serial numbers and asset tags are unique across the portal so a machine can't be entered twice. The message says where it's recorded.</p></details>
         <details><summary>Why can't I lower an item's quantity?</summary><p>The units that would be removed already have details (IP, serial…). Remove the right units on the Units page instead.</p></details>
-        <details><summary>I'm locked out.</summary><p>Five wrong passwords lock the account for 15 minutes. Ask the HoD or Admin to reset your password if you've forgotten it.</p></details>
+        <details><summary>I'm locked out.</summary><p>Five wrong passwords lock the account for 15 minutes. Ask an Admin to reset your password if you've forgotten it.</p></details>
       </div>
     </section>
   </div>

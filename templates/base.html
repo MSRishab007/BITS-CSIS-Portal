@@ -43,7 +43,7 @@
       </span>
     </a>
 
-    <a class="btn btn-primary btn-new" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %}<span class="btn-label">New purchase</span></a>
+    <a class="btn btn-primary btn-new" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %}<span class="btn-label">New item</span></a>
     <button type="button" class="cmdk-trigger" @click="$dispatch('open-cmdk')" aria-label="Search (Ctrl+K)">
       {% include "partials/icon.html" with name="search" %}<span class="nav-label">Search…</span><span class="kbd-hint"><kbd>Ctrl</kbd> <kbd>K</kbd></span>
     </button>
@@ -54,14 +54,14 @@
       <div id="nav-links">
       <a class="nav-link {% if path == '/' %}active{% endif %}" href="{% url 'core:home' %}">{% include "partials/icon.html" with name="home" %}<span class="nav-label">Dashboard</span></a>
       <a class="nav-link {% if path|slice:':11' == '/purchases/' and path != '/purchases/new/' and path|slice:':16' != '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:list' %}">
-        {% include "partials/icon.html" with name="list" %}<span class="nav-label">{% if user.can_view_all_records %}All purchases{% else %}My purchases{% endif %}</span></a>
+        {% include "partials/icon.html" with name="list" %}<span class="nav-label">{% if user.can_view_all_records %}All items{% else %}My items{% endif %}</span></a>
       <a class="nav-link {% if path|slice:':8' == '/assets/' %}active{% endif %}" href="{% url 'assets:register' %}">{% include "partials/icon.html" with name="server" %}<span class="nav-label">Asset register</span></a>
       <a class="nav-link {% if path|slice:':11' == '/analytics/' %}active{% endif %}" href="{% url 'analytics:overview' %}">
         {% include "partials/icon.html" with name="chart" %}<span class="nav-label">Analytics</span></a>
       <a class="nav-link {% if path|slice:':16' == '/purchases/bulk/' %}active{% endif %}" href="{% url 'purchases:bulk_upload' %}">
         {% include "partials/icon.html" with name="file" %}<span class="nav-label">Bulk upload</span></a>
       <a class="nav-link {% if path == '/scan/' %}active{% endif %}" href="{% url 'scan' %}">{% include "partials/icon.html" with name="scan" %}<span class="nav-label">Scan a label</span></a>
-      {% if user.can_manage_faculty %}
+      {% if user.can_view_people %}
         <div class="nav-section">Manage</div>
         <a class="nav-link {% if path|slice:':15' == '/manage/people/' %}active{% endif %}" href="{% url 'administration:people' %}">
           {% include "partials/icon.html" with name="users" %}<span class="nav-label">People</span></a>
@@ -99,7 +99,7 @@
     <div class="mobile-bar">
       <button class="btn btn-ghost btn-sm btn-icon" @click="nav = true" aria-label="Open menu">{% include "partials/icon.html" with name="menu" %}</button>
       <img src="{% static 'img/bits-logo-160.png' %}" alt="" width="30" height="30">
-      <strong>{{ DEPARTMENT_SHORT }} · {{ PORTAL_NAME }}</strong>
+      <strong>{{ PORTAL_NAME }}</strong>
       <a class="btn btn-ghost btn-sm btn-icon" style="margin-left:auto" href="{% url 'scan' %}" aria-label="Scan a label">{% include "partials/icon.html" with name="scan" %}</a>
       <button class="btn btn-ghost btn-sm btn-icon" @click="$dispatch('open-cmdk')" aria-label="Search">{% include "partials/icon.html" with name="search" %}</button>
     </div>
@@ -124,7 +124,7 @@
         <div class="cmdk-input">
           {% include "partials/icon.html" with name="search" %}
           <input x-ref="input" x-model="q" @input="search()" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
-                 @keydown.enter.prevent="go(results[active])" placeholder="Search invoices, items, serials, IPs, vendors{% if user.can_manage_faculty %}, people{% endif %} or pages…" autocomplete="off">
+                 @keydown.enter.prevent="go(results[active])" placeholder="Search invoices, items, serials, IPs, vendors{% if user.can_view_people %}, people{% endif %} or pages…" autocomplete="off">
           <kbd>Esc</kbd>
         </div>
         <div class="cmdk-list" x-ref="list">

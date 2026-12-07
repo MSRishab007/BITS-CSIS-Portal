@@ -10,15 +10,17 @@ def portal(request):
         "DEPARTMENT_SHORT": getattr(settings, "DEPARTMENT_SHORT", ""),
         "DEMO_MODE": getattr(settings, "DEMO_MODE", False),
         "STATIC_PREVIEW": getattr(settings, "STATIC_PREVIEW", False),
+        "MAX_UPLOAD_MB": settings.MAX_UPLOAD_MB,
+        "BULK_UPLOAD_MAX_MB": settings.BULK_UPLOAD_MAX_MB,
         "STATIC_PREVIEW_LIVE": getattr(settings, "STATIC_PREVIEW_LIVE", ""),
     }
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         pages = [
             {"label": "Dashboard", "url": reverse("core:home"), "icon": "home", "keywords": "home"},
-            {"label": "New purchase", "url": reverse("purchases:create"), "icon": "plus", "keywords": "add invoice record"},
-            {"label": "All purchases" if user.can_view_all_records else "My purchases", "url": reverse("purchases:list"),
-             "icon": "list", "keywords": "invoices list"},
+            {"label": "New item", "url": reverse("purchases:create"), "icon": "plus", "keywords": "add invoice record new purchase"},
+            {"label": "All items" if user.can_view_all_records else "My items", "url": reverse("purchases:list"),
+             "icon": "list", "keywords": "invoices list purchases"},
             {"label": "Analytics", "url": reverse("analytics:overview"), "icon": "chart", "keywords": "charts reports spend"},
             {"label": "Asset register", "url": reverse("assets:register"), "icon": "server",
              "keywords": "inventory units servers serial ip stock verification"},
@@ -29,9 +31,10 @@ def portal(request):
             {"label": "Change password", "url": reverse("accounts:password_change"), "icon": "key", "keywords": "password"},
         ]
         if user.can_manage_faculty:
+            pages += [{"label": "Add person", "url": reverse("administration:person_add"), "icon": "plus", "keywords": "faculty user new"}]
+        if user.can_view_people:
             pages += [
                 {"label": "People", "url": reverse("administration:people"), "icon": "users", "keywords": "faculty users"},
-                {"label": "Add person", "url": reverse("administration:person_add"), "icon": "plus", "keywords": "faculty user new"},
                 {"label": "Categories & types", "url": reverse("administration:lookups", args=["categories"]),
                  "icon": "settings", "keywords": "lists"},
                 {"label": "Vendors", "url": reverse("administration:lookups", args=["vendors"]), "icon": "settings",

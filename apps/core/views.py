@@ -171,10 +171,13 @@ def search_api(request):
         results.append({"group": "Vendors", "icon": "list", "label": v.name, "sub": "Show purchases",
                         "url": f"{vendor_url}?period=all&q={v.name}"})
 
-    if user.can_manage_faculty:
+    if user.can_view_people:
         people = User.objects.filter(Q(full_name__icontains=q) | Q(email__icontains=q) | Q(username__icontains=q))[:4]
+        people_url = reverse("administration:people")
         for u in people:
+            # Admin opens the person; the HoD (view only) gets the People list filtered to them.
+            url = (reverse("administration:person_edit", args=[u.pk]) if user.can_manage_faculty
+                   else f"{people_url}?status=all&q={u.username}")
             results.append({"group": "People", "icon": "users", "label": u.full_name,
-                            "sub": f"{u.get_role_display()} · {u.username}",
-                            "url": reverse("administration:person_edit", args=[u.pk])})
+                            "sub": f"{u.get_role_display()} · {u.username}", "url": url})
     return JsonResponse({"results": results})

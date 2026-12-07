@@ -98,6 +98,8 @@ Then go to **People** and add the HoD and faculty (paste a list with **Add many*
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | shown in the sidebar and page titles |
 | `PORTAL_BASE_URL` | the portal's real address, e.g. `https://assets.csis…`; printed into QR labels. Set it before printing any |
 | `PUBLIC_UNIT_PAGES` | `True` (default): scanning a label shows anyone the unit's basic card. `False`: sign-in first |
+| `MAX_UPLOAD_MB` | largest bill / log attachment accepted, per file (default 50). Raise Nginx's `client_max_body_size` to match |
+| `BULK_UPLOAD_MAX_MB` | largest bulk-upload spreadsheet (default 10) |
 
 ## 6. Turn on HTTPS
 
@@ -196,7 +198,7 @@ configuration and restarts gracefully, then confirms the site answers.
 | **403 CSRF failed** on forms | the address in the browser (with `http://`/`https://`) isn't in `CSRF_TRUSTED_ORIGINS` |
 | Page unstyled | static files missing: `sudo -u portal …/python manage.py collectstatic --noinput`, check the `/static/` path in the Nginx file |
 | Bills give 404 for everyone | Nginx can't read `data/media`: `id www-data` must list the `portal` group, then `sudo systemctl restart nginx` |
-| **413 Request Entity Too Large** | file bigger than 12 MB (`client_max_body_size` in the Nginx file) |
+| **413 Request Entity Too Large** | file bigger than 55 MB (`client_max_body_size` in the Nginx file; keep it a little above `MAX_UPLOAD_MB`) |
 | `nginx -t` fails on `[::]:80` | the server has IPv6 disabled: keep the `[::]` lines commented out |
 | Can't sign in after HTTPS change | `SECURE_COOKIES=True` but still browsing over `http://`: use `https://` |
 

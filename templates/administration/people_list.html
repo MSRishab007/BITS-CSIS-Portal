@@ -2,12 +2,14 @@
 {% block title %}People{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><div class="eyebrow">Manage</div><h1>People</h1>
-    <p>{{ counts.active }} active · {{ counts.inactive }} deactivated. Deactivated people can't sign in; their records are kept.</p></div>
+  <div><div class="eyebrow">{% if can_edit %}Manage{% else %}View only{% endif %}</div><h1>People</h1>
+    <p>{{ counts.active }} active · {{ counts.inactive }} deactivated. Deactivated people can't sign in; their records are kept.{% if not can_edit %} Only an Admin can add or change people.{% endif %}</p></div>
+  {% if can_edit %}
   <div class="actions">
     <a class="btn" href="{% url 'administration:people_bulk_add' %}">Add many</a>
     <a class="btn btn-primary" href="{% url 'administration:person_add' %}">{% include "partials/icon.html" with name="plus" %} Add person</a>
   </div>
+  {% endif %}
 </div>
 {% include "administration/_tabs.html" %}
 
@@ -28,18 +30,18 @@
   {% if rows %}
   <div class="table-wrap" style="margin-top:-22px">
     <table class="table">
-      <thead><tr><th>Name</th><th>Username</th><th>Role</th><th class="right">Invoices</th><th>Last sign-in</th><th class="right"><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th>Name</th><th>Username</th><th>Role</th><th class="right">Invoices</th><th>Last sign-in</th>{% if can_edit %}<th class="right"><span class="sr-only">Actions</span></th>{% endif %}</tr></thead>
       <tbody class="stagger">
       {% for p, manageable in rows %}
         <tr style="--i: {{ forloop.counter0 }}">
-          <td><div class="person"><span class="avatar sm">{{ p.full_name|slice:":1"|upper }}</span><div><a class="row-link" href="{% if manageable %}{% url 'administration:person_edit' p.pk %}{% else %}#{% endif %}">{{ p.full_name }}</a>{% if p.pk == user.pk %} <span class="badge">you</span>{% endif %}
+          <td><div class="person"><span class="avatar sm">{{ p.full_name|slice:":1"|upper }}</span><div>{% if manageable %}<a class="row-link" href="{% url 'administration:person_edit' p.pk %}">{{ p.full_name }}</a>{% else %}<strong>{{ p.full_name }}</strong>{% endif %}{% if p.pk == user.pk %} <span class="badge">you</span>{% endif %}
             <div class="small muted">{{ p.email }}{% if p.designation %} · {{ p.designation }}{% endif %}</div></div></div></td>
           <td class="mono small">{{ p.username }}</td>
           <td><span class="badge {% if p.role == 'HOD' %}badge-accent{% elif p.role == 'ADMIN' %}badge-warn{% endif %}">{{ p.get_role_display }}</span>
             {% if not p.is_active %}<span class="badge badge-error">Deactivated</span>{% elif p.must_change_password %}<span class="badge" title="Hasn't set their own password yet">Awaiting first sign-in</span>{% endif %}</td>
           <td class="right">{{ p.invoice_count }}</td>
           <td class="small nowrap">{{ p.last_login|date:"d M Y"|default:"Never" }}</td>
-          <td class="right">
+          {% if can_edit %}<td class="right">
             {% if manageable %}
               {% include "partials/menu_open.html" %}
                 <a class="menu-item" href="{% url 'administration:person_edit' p.pk %}">{% include "partials/icon.html" with name="edit" %} Edit details</a>
@@ -51,7 +53,7 @@
                 {% endif %}
               {% include "partials/menu_close.html" %}
             {% else %}<span class="small muted">Admin only</span>{% endif %}
-          </td>
+          </td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>

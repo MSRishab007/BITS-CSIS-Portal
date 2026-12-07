@@ -1,7 +1,7 @@
 # /etc/systemd/system/asset-portal.service
 # The portal itself (Gunicorn). Starts at boot, restarts if it crashes.
 [Unit]
-Description=BITS CSIS Asset & Purchase Portal (Gunicorn)
+Description=BITS CSIS Asset Inventory (Gunicorn)
 After=network.target
 
 [Service]

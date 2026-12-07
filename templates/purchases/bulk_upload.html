@@ -52,10 +52,10 @@
       {% csrf_token %}
       <label class="dropzone" :class="over && 'over'" @dragover.prevent="over = true" @dragleave="over = false"
              @drop.prevent="over = false; $refs.file.files = $event.dataTransfer.files; name = $refs.file.files[0]?.name || ''; name && $dispatch('file-chosen', name)">
-        <input type="file" name="file" accept=".xlsx,.csv" x-ref="file" hidden @change="name = $event.target.files[0]?.name || ''; name && $dispatch('file-chosen', name)">
+        <input type="file" name="file" accept=".xlsx,.csv" x-ref="file" hidden data-max-mb="{{ BULK_UPLOAD_MAX_MB }}" @change="name = $event.target.files[0]?.name || ''; name && $dispatch('file-chosen', name)">
         <span class="empty-icon">{% include "partials/icon.html" with name="file" %}</span>
         <strong x-text="name || 'Drop your file here or click to choose'">Drop your file here or click to choose</strong>
-        <span class="small muted">.xlsx or .csv, up to 5 MB</span>
+        <span class="small muted">.xlsx or .csv, up to {{ BULK_UPLOAD_MAX_MB }} MB</span>
       </label>
       {% if file_error %}<div class="form-errors" style="margin-top:12px">{{ file_error }}</div>{% endif %}
       <button type="submit" class="btn btn-primary btn-block" style="margin-top:14px" :disabled="!name || busy">

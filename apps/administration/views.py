@@ -13,7 +13,7 @@ from apps.accounts.passwords import generate_password, set_generated_password
 from apps.catalog.models import Category, CustomField, FundingSource, ItemType, Vendor, Venue
 
 from . import forms
-from .permissions import can_manage_user, manager_required
+from .permissions import can_manage_user, manager_required, viewer_required
 
 
 def _credentials_page(request, creds, title):
@@ -26,7 +26,7 @@ def _credentials_page(request, creds, title):
 # ==========================================================================
 # People
 # ==========================================================================
-@manager_required
+@viewer_required
 def people_list(request):
     status = request.GET.get("status", "active")
     role = request.GET.get("role", "")
@@ -44,7 +44,7 @@ def people_list(request):
     rows = [(p, can_manage_user(request.user, p)) for p in people.order_by("full_name")]
     return render(request, "administration/people_list.html", {
         "rows": rows, "status": status, "role": role, "q": q, "roles": Role.choices,
-        "lists": LISTS, "section": "people",
+        "lists": LISTS, "section": "people", "can_edit": request.user.can_manage_faculty,
         "counts": {
             "active": User.objects.filter(is_active=True).count(),
             "inactive": User.objects.filter(is_active=False).count(),
@@ -182,7 +182,7 @@ def _list_config(kind):
     return LISTS[kind]
 
 
-@manager_required
+@viewer_required
 def lookup_list(request, kind="categories"):
     cfg = _list_config(kind)
     qs = cfg["model"].objects.all()
@@ -205,6 +205,7 @@ def lookup_list(request, kind="categories"):
                                                  else ("sort_order", "name"))
     return render(request, "administration/lookup_list.html", {
         "kind": kind, "cfg": cfg, "objects": qs.order_by(*order), "lists": LISTS, "q": q, "show": show,
+        "can_edit": request.user.can_manage_settings,
     })
 
 

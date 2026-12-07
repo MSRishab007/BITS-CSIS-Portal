@@ -7,6 +7,7 @@
   `extra__<key>`. Values are validated and stored in the `extra` column.
 """
 from django import forms
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -392,6 +393,9 @@ class UnitEventForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.unit = unit
         self.fields["kind"].widget.attrs["x-model"] = "kind"
+        self.fields["attachment"].widget.attrs["data-max-mb"] = settings.MAX_UPLOAD_MB
+        self.fields["attachment"].help_text = (f"Optional: service report, handover note, approval "
+                                               f"(PDF or image, up to {settings.MAX_UPLOAD_MB} MB).")
         # A radio list of the kinds only: no blank "---------" choice.
         self.fields["kind"].choices = UnitEvent.Kind.choices
         self.fields["cost"].widget.attrs.update({"step": "0.01", "min": "0", "inputmode": "decimal"})

@@ -1,4 +1,4 @@
-# Asset & Purchase Portal
+# CSIS Asset Inventory
 
 **Department of Computer Science & Information Systems (CSIS), BITS Pilani**
 
@@ -90,7 +90,7 @@ lifecycle status and role. All aggregates are derived from the records themselve
 | Role | Visibility | Administrative rights |
 |---|---|---|
 | **Admin** | All records | People (including Admins), lookup lists, custom fields |
-| **HoD** | All records | People (except Admins), lookup lists, custom fields |
+| **HoD** | All records | Views People and the lookup lists / custom fields (read-only) |
 | **Faculty** | Own records only | Own records |
 
 All permission decisions are made by role helpers on the user model
@@ -157,7 +157,7 @@ redrawn from scratch.
 | `catalog` | Lookup lists and admin-defined custom fields |
 | `purchases` | Invoices, items, units; forms, bulk import, exports, asset register |
 | `analytics` | Aggregations and chart data |
-| `administration` | People and list management for Admin and HoD |
+| `administration` | People and list management (Admin); read-only view for the HoD |
 | `core` | Dashboard, search, help, health check; commands for backup, restore, sample data and the static preview |
 
 ## 6. Data model
@@ -263,7 +263,7 @@ rather than bill totals, because a single bill may span several categories.
 
 - **Sign-in restriction.** Accounts are limited to the configured email domain
   (`pilani.bits-pilani.ac.in`). Because students share that domain, the list of
-  people maintained by Admin and HoD is the effective gatekeeper.
+  people maintained by the Admin is the effective gatekeeper.
 - **Credentials.** Argon2 hashing is used. Initial passwords are generated, shown
   once and must be changed at first sign-in. An account is locked for 15 minutes
   after five failed attempts.
@@ -360,7 +360,8 @@ python manage.py migrate && python manage.py seed_demo && python manage.py runse
 ### Account recovery (local)
 
 ```bash
-python manage.py changepassword <username>   # set a new password
+python manage.py changepassword <email>      # set a new password (accounts are identified by email,
+                                             # e.g. admin@pilani.bits-pilani.ac.in, not the short username)
 python manage.py axes_reset                  # clear lockouts
 ```
 

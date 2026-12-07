@@ -186,11 +186,17 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.is_portal_admin or self.is_hod
 
     @property
-    def can_manage_faculty(self) -> bool:
-        """Admin and HoD can add, deactivate and reactivate faculty."""
+    def can_view_people(self) -> bool:
+        """Admin and HoD can see the People list and the Lists & fields pages."""
         return self.is_portal_admin or self.is_hod
 
     @property
+    def can_manage_faculty(self) -> bool:
+        """Only an Admin adds, edits, deactivates people or resets their passwords.
+        (The HoD sees the same lists, read-only.)"""
+        return self.is_portal_admin
+
+    @property
     def can_manage_settings(self) -> bool:
-        """Categories, funding sources, custom fields, etc."""
-        return self.is_portal_admin or self.is_hod
+        """Only an Admin changes categories, funding sources, vendors, custom fields…"""
+        return self.is_portal_admin

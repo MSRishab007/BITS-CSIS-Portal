@@ -33,7 +33,7 @@ class AccessTests(AdminTestBase):
             for kind in ("categories", "funding", "venues", "vendors", "fields"):
                 self.assertEqual(self.client.get(reverse("administration:lookups", args=[kind])).status_code, 200)
 
-    def test_sidebar_link_only_for_managers(self):
+    def test_sidebar_link_for_hod_and_admin_only(self):
         self.client.force_login(self.f1)
         self.assertNotContains(self.client.get(reverse("core:home")), "Lists &amp; fields")
         self.client.force_login(self.hod)
@@ -42,7 +42,7 @@ class AccessTests(AdminTestBase):
 
 class PeopleTests(AdminTestBase):
     def test_hod_adds_faculty_with_generated_password(self):
-        self.client.force_login(self.hod)
+        self.client.force_login(self.admin)
         r = self.client.post(reverse("administration:person_add"), {
             "full_name": "New Prof", "email": f"New.Prof@{DOMAIN}", "username": "", "role": Role.FACULTY,
             "employee_id": "", "designation": "Assistant Professor", "phone": ""})
@@ -50,18 +50,42 @@ class PeopleTests(AdminTestBase):
         self.assertIn("no-cache", r["Cache-Control"])
         password = PASSWORD_RE.search(r.content.decode()).group(1)
         u = User.objects.get(email=f"new.prof@{DOMAIN}")
-        self.assertEqual((u.username, u.created_by, u.must_change_password), ("new.prof", self.hod, True))
+        self.assertEqual((u.username, u.created_by, u.must_change_password), ("new.prof", self.admin, True))
         self.assertTrue(u.check_password(password))
 
-    def test_hod_cannot_create_or_edit_admins(self):
+    def test_hod_views_people_but_cannot_change_anyone(self):
         self.client.force_login(self.hod)
-        r = self.client.get(reverse("administration:person_add"))
-        self.assertNotContains(r, 'value="ADMIN"')
-        r = self.client.post(reverse("administration:person_add"), {
-            "full_name": "Sneaky", "email": f"sneaky@{DOMAIN}", "role": Role.ADMIN})
+        page = self.client.get(reverse("administration:people"))
+        self.assertContains(page, "Faculty One")
+        self.assertContains(page, "View only")
+        self.assertNotContains(page, reverse("administration:person_add"))
+        self.assertNotContains(page, reverse("administration:person_edit", args=[self.f1.pk]))
+        for url in (reverse("administration:person_add"), reverse("administration:people_bulk_add"),
+                    reverse("administration:person_edit", args=[self.f1.pk]),
+                    reverse("administration:person_reset", args=[self.f1.pk])):
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        self.assertEqual(self.client.post(reverse("administration:person_add"), {
+            "full_name": "Sneaky", "email": f"sneaky@{DOMAIN}", "role": Role.FACULTY}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("administration:person_toggle", args=[self.f1.pk])).status_code, 403)
+        self.f1.refresh_from_db()
+        self.assertTrue(self.f1.is_active)
         self.assertFalse(User.objects.filter(email=f"sneaky@{DOMAIN}").exists())
-        self.assertEqual(self.client.get(reverse("administration:person_edit", args=[self.admin.pk])).status_code, 403)
-        self.assertEqual(self.client.post(reverse("administration:person_toggle", args=[self.admin.pk])).status_code, 403)
+
+    def test_hod_views_lists_but_cannot_add_or_change(self):
+        cat = Category.objects.create(name="Computing")
+        self.client.force_login(self.hod)
+        page = self.client.get(reverse("administration:lookups", args=["categories"]))
+        self.assertContains(page, "Computing")
+        self.assertNotContains(page, reverse("administration:lookup_add", args=["categories"]))
+        for kind in ("categories", "funding", "venues", "vendors", "fields"):
+            self.assertEqual(self.client.get(reverse("administration:lookup_add", args=[kind])).status_code, 403, kind)
+        self.assertEqual(self.client.post(reverse("administration:lookup_add", args=["fields"]),
+                                          {"label": "Asset owner", "field_type": "TEXT"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("administration:lookup_toggle", args=["categories", cat.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("administration:type_add", args=[cat.pk]), {"name": "Laptop"}).status_code, 403)
+        self.assertFalse(CustomField.objects.exists())
+        cat.refresh_from_db()
+        self.assertTrue(cat.is_active)
 
     def test_admin_can_create_admin(self):
         self.client.force_login(self.admin)
@@ -70,17 +94,17 @@ class PeopleTests(AdminTestBase):
         self.assertEqual(User.objects.get(email=f"admin2@{DOMAIN}").role, Role.ADMIN)
 
     def test_cannot_change_own_role_or_deactivate_self(self):
-        self.client.force_login(self.hod)
-        self.client.post(reverse("administration:person_edit", args=[self.hod.pk]), {
-            "full_name": "The HoD", "email": self.hod.email, "username": "hod", "role": Role.FACULTY})
-        self.hod.refresh_from_db()
-        self.assertEqual(self.hod.role, Role.HOD)
-        self.client.post(reverse("administration:person_toggle", args=[self.hod.pk]))
-        self.hod.refresh_from_db()
-        self.assertTrue(self.hod.is_active)
+        self.client.force_login(self.admin)
+        self.client.post(reverse("administration:person_edit", args=[self.admin.pk]), {
+            "full_name": "Office Admin", "email": self.admin.email, "username": "admin", "role": Role.FACULTY})
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.role, Role.ADMIN)
+        self.client.post(reverse("administration:person_toggle", args=[self.admin.pk]))
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
 
     def test_deactivate_and_reactivate(self):
-        self.client.force_login(self.hod)
+        self.client.force_login(self.admin)
         self.client.post(reverse("administration:person_toggle", args=[self.f1.pk]))
         self.f1.refresh_from_db()
         self.assertFalse(self.f1.is_active)
@@ -90,7 +114,7 @@ class PeopleTests(AdminTestBase):
         self.assertTrue(self.f1.is_active)
 
     def test_reset_password_confirm_then_show_once(self):
-        self.client.force_login(self.hod)
+        self.client.force_login(self.admin)
         url = reverse("administration:person_reset", args=[self.f1.pk])
         self.assertContains(self.client.get(url), "Generate new password")
         self.f1.refresh_from_db()
@@ -102,7 +126,7 @@ class PeopleTests(AdminTestBase):
         self.assertTrue(self.f1.must_change_password)
 
     def test_bulk_add(self):
-        self.client.force_login(self.hod)
+        self.client.force_login(self.admin)
         lines = (f"Anita Sharma, anita@{DOMAIN}\n"
                  f"vikram@{DOMAIN}\tVikram Rao\n"          # email first, tab-separated (pasted from Excel)
                  f"Meera Iyer, meera@{DOMAIN}, HoD\n\n")
@@ -113,19 +137,19 @@ class PeopleTests(AdminTestBase):
         self.assertEqual(User.objects.get(email=f"meera@{DOMAIN}").role, Role.HOD)
 
     def test_bulk_add_is_all_or_nothing(self):
-        self.client.force_login(self.hod)
-        lines = f"Good Person, good@{DOMAIN}\nBad Person, bad@gmail.com\nDup, f1@{DOMAIN}\nAdminTry, at@{DOMAIN}, Admin"
+        self.client.force_login(self.admin)
+        lines = f"Good Person, good@{DOMAIN}\nBad Person, bad@gmail.com\nDup, f1@{DOMAIN}\nOddRole, at@{DOMAIN}, Wizard"
         r = self.client.post(reverse("administration:people_bulk_add"), {"lines": lines})
         self.assertContains(r, "Nobody was added")
         self.assertContains(r, "Line 2: bad@gmail.com")
         self.assertContains(r, "already has an account")
-        self.assertContains(r, "not allowed role")
+        self.assertContains(r, "Wizard")
         self.assertFalse(User.objects.filter(email=f"good@{DOMAIN}").exists())
 
 
 class LookupTests(AdminTestBase):
     def setUp(self):
-        self.client.force_login(self.hod)
+        self.client.force_login(self.admin)
 
     def test_add_category_then_types(self):
         r = self.client.post(reverse("administration:lookup_add", args=["categories"]),
@@ -159,7 +183,7 @@ class LookupTests(AdminTestBase):
         r = self.client.post(reverse("administration:lookup_add", args=["vendors"]),
                              {"name": "Croma", "gstin": "27aaacb1234c1z5", "is_active": "on"})
         v = Vendor.objects.get(name="Croma")
-        self.assertEqual((v.gstin, v.created_by), ("27AAACB1234C1Z5", self.hod))
+        self.assertEqual((v.gstin, v.created_by), ("27AAACB1234C1Z5", self.admin))
 
     def test_custom_field(self):
         gadgets = Category.objects.get(name="Gadgets")
@@ -188,4 +212,4 @@ class LookupTests(AdminTestBase):
         r = self.client.get(reverse("administration:lookup_edit", args=["venues", v.pk]))
         self.assertContains(r, "Change history")
         self.assertContains(r, "building")
-        self.assertContains(r, "The HoD")
+        self.assertContains(r, "Office Admin")

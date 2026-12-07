@@ -2,7 +2,7 @@
 # One backup run (started by the timer below, or by hand:
 #   sudo systemctl start asset-portal-backup)
 [Unit]
-Description=Back up the Asset & Purchase Portal (database + bills)
+Description=Back up the CSIS Asset Inventory (database + bills)
 
 [Service]
 Type=oneshot

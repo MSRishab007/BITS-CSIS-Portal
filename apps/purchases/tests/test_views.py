@@ -411,3 +411,27 @@ class LiveSearchTests(TestCase):
         self.assertContains(r, 'hx-target="#results"')
         self.assertContains(r, 'id="results"')
         self.assertContains(r, 'id="list-count"')
+
+
+class UploadLimitTests(TestCase):
+    def test_bill_limit_follows_the_setting(self):
+        from django.core.exceptions import ValidationError
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from apps.purchases.validators import validate_bill_file
+        small = SimpleUploadedFile("bill.pdf", b"%PDF-1.4 " + b"x" * 1000)
+        validate_bill_file(small)                                    # fine
+        big = SimpleUploadedFile("scan.pdf", b"%PDF-1.4 x")
+        big.size = 51 * 1024 * 1024                                  # pretend 51 MB without allocating it
+        with self.assertRaisesMessage(ValidationError, "larger than 50 MB"):
+            validate_bill_file(big)
+        with override_settings(MAX_UPLOAD_MB=60):
+            validate_bill_file(big)                                  # allowed when the limit is raised
+
+    def test_forms_show_the_limit(self):
+        user = User.objects.create_user("lim.f@" + DOMAIN, "x", full_name="Lim F")
+        self.client.force_login(user)
+        r = self.client.get(reverse("purchases:create"))
+        self.assertContains(r, 'data-max-mb="50"')
+        self.assertContains(r, "up to 50 MB")
+        self.assertContains(self.client.get(reverse("purchases:bulk_upload")), "up to 10 MB")

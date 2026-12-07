@@ -92,7 +92,7 @@ class Purchase(TimeStampedModel):
     )
     bill_file = models.FileField(
         upload_to=bill_upload_to, blank=True, validators=[validate_bill_file],
-        help_text="Optional. PDF, JPG, PNG or WEBP, up to 10 MB.",
+        help_text="Optional. PDF, JPG, PNG or WEBP.",
     )
     remarks = models.TextField(blank=True)
     extra = models.JSONField(default=dict, blank=True, help_text="Values of admin-defined custom fields.")

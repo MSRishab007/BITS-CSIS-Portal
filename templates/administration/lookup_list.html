@@ -2,8 +2,8 @@
 {% block title %}{{ cfg.title }}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><div class="eyebrow">Manage</div><h1>{{ cfg.title }}</h1><p>{{ cfg.help }}</p></div>
-  <div class="actions"><a class="btn btn-primary" href="{% url 'administration:lookup_add' kind %}">{% include "partials/icon.html" with name="plus" %} Add {{ cfg.singular }}</a></div>
+  <div><div class="eyebrow">{% if can_edit %}Manage{% else %}View only{% endif %}</div><h1>{{ cfg.title }}</h1><p>{{ cfg.help }}{% if not can_edit %} Only an Admin can add or change these.{% endif %}</p></div>
+  {% if can_edit %}<div class="actions"><a class="btn btn-primary" href="{% url 'administration:lookup_add' kind %}">{% include "partials/icon.html" with name="plus" %} Add {{ cfg.singular }}</a></div>{% endif %}
 </div>
 {% include "administration/_tabs.html" %}
 
@@ -30,12 +30,12 @@
         {% if kind == "vendors" %}<th>GSTIN</th><th>Added</th>{% endif %}
         {% if kind == "fields" %}<th>Applies to</th><th>Type</th><th>Shown for</th>{% endif %}
         {% if cfg.usage %}<th class="right">Used by</th>{% endif %}
-        <th>Status</th><th class="right"><span class="sr-only">Actions</span></th>
+        <th>Status</th>{% if can_edit %}<th class="right"><span class="sr-only">Actions</span></th>{% endif %}
       </tr></thead>
       <tbody class="stagger">
       {% for o in objects %}
         <tr style="--i: {{ forloop.counter0 }}">
-          <td><a class="row-link" href="{% url 'administration:lookup_edit' kind o.pk %}">{% if kind == "fields" %}{{ o.label }}{% else %}{{ o.name }}{% endif %}</a>
+          <td>{% if can_edit %}<a class="row-link" href="{% url 'administration:lookup_edit' kind o.pk %}">{% else %}<strong>{% endif %}{% if kind == "fields" %}{{ o.label }}{% else %}{{ o.name }}{% endif %}{% if can_edit %}</a>{% else %}</strong>{% endif %}
             {% if kind == "fields" and o.required %}<span class="badge badge-accent">required</span>{% endif %}
             {% if kind == "vendors" and o.contact_person %}<div class="small muted">{{ o.contact_person }}{% if o.phone %} · {{ o.phone }}{% endif %}</div>{% endif %}</td>
           {% if kind == "categories" %}<td class="right">{{ o.type_count }}</td><td>{% if o.has_hardware_specs %}Asked{% else %}<span class="muted">No</span>{% endif %}</td>{% endif %}
@@ -47,13 +47,13 @@
             <td class="small">{% for c in o.categories.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">All</span>{% endfor %}</td>{% endif %}
           {% if cfg.usage %}<td class="right">{{ o.usage }} {% if cfg.usage == "items" %}item{{ o.usage|pluralize }}{% else %}invoice{{ o.usage|pluralize }}{% endif %}</td>{% endif %}
           <td>{% if o.is_active %}<span class="badge badge-ok">Shown</span>{% else %}<span class="badge">Hidden</span>{% endif %}</td>
-          <td class="right">
+          {% if can_edit %}<td class="right">
             {% include "partials/menu_open.html" %}
               <a class="menu-item" href="{% url 'administration:lookup_edit' kind o.pk %}">{% include "partials/icon.html" with name="edit" %} {% if kind == "categories" %}Edit &amp; manage types{% else %}Edit{% endif %}</a>
               <form method="post" action="{% url 'administration:lookup_toggle' kind o.pk %}">{% csrf_token %}
                 <button class="menu-item" type="submit">{% if o.is_active %}{% include "partials/icon.html" with name="eye-off" %} Hide from dropdowns{% else %}{% include "partials/icon.html" with name="eye" %} Show in dropdowns{% endif %}</button></form>
             {% include "partials/menu_close.html" %}
-          </td>
+          </td>{% endif %}
         </tr>
       {% endfor %}
       </tbody>
@@ -61,8 +61,8 @@
   </div>
   {% else %}
   <div class="empty"><div class="empty-icon">{% include "partials/icon.html" with name="list" %}</div>
-    <h2>Nothing here yet</h2><p>Add the first {{ cfg.singular }}.</p>
-    <a class="btn btn-primary" href="{% url 'administration:lookup_add' kind %}">{% include "partials/icon.html" with name="plus" %} Add {{ cfg.singular }}</a></div>
+    <h2>Nothing here yet</h2>{% if can_edit %}<p>Add the first {{ cfg.singular }}.</p>
+    <a class="btn btn-primary" href="{% url 'administration:lookup_add' kind %}">{% include "partials/icon.html" with name="plus" %} Add {{ cfg.singular }}</a>{% endif %}</div>
   {% endif %}
 </section>
 <p class="small muted">Entries are hidden rather than deleted, so purchases already recorded keep showing the right name.</p>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static portal_tags %}
-{% block title %}{% if mode == "create" %}New purchase{% elif mode == "edit" %}Edit {{ purchase.reference }}{% else %}Add items{% endif %}{% endblock %}
+{% block title %}{% if mode == "create" %}New item{% elif mode == "edit" %}Edit {{ purchase.reference }}{% else %}Add items{% endif %}{% endblock %}
 
 {% block content %}
 {% if purchase %}{% url 'purchases:detail' purchase.pk as back_to %}{% else %}{% url 'purchases:list' as back_to %}{% endif %}{% include "partials/back.html" with to=back_to skip=1 to_label=purchase.reference|default:"Purchases" %}
@@ -8,7 +8,7 @@
   <div>
     {% if mode == "create" %}
       <div class="eyebrow">New record</div>
-      <h1 data-glide-swap x-data x-text="$store.kind === 'EXISTING' ? 'Record existing equipment' : 'Record an invoice'">Record an invoice</h1>
+      <h1 data-glide-swap x-data x-text="$store.kind === 'EXISTING' ? 'Record existing equipment' : 'Add item'">Add item</h1>
       <p data-glide-swap x-data x-text="$store.kind === 'EXISTING' ? 'For equipment already in the department. Add each item and its units.' : 'Enter the invoice details once, then add every item on it.'">Enter the invoice details once, then add every item on it.</p>
     {% elif mode == "edit" %}
       <div class="eyebrow">Edit {% if purchase.is_existing %}record{% else %}invoice{% endif %}</div><h1>{{ purchase.reference }}</h1>
@@ -43,7 +43,7 @@
       <p x-text="kind === 'EXISTING' ? 'Equipment already in the department. Fill in whatever is known; bill details are optional.' : 'Details printed on the bill.'">Details printed on the bill.</p></div></div>
     <div class="kind-switch" data-glider role="radiogroup" aria-label="Record type">
       {% for radio in form.kind %}
-      <label>{{ radio.tag }}<span>{{ radio.choice_label }}</span>
+      <label>{{ radio.tag }}<span>{% if radio.data.value == "PURCHASE" %}Add item{% else %}{{ radio.choice_label }}{% endif %}</span>
         <small>{% if radio.data.value == "PURCHASE" %}With invoice / bill{% else %}Bought earlier, no bill on file{% endif %}</small></label>
       {% endfor %}
     </div>
@@ -129,8 +129,8 @@
           <div class="small" style="margin-bottom:6px">Current file: <a href="{% url 'purchases:bill' purchase.pk %}" target="_blank">view bill</a>
             · <label style="display:inline;font-weight:500"><input type="checkbox" name="bill_file-clear"> remove</label></div>
         {% endif %}
-        <input type="file" name="bill_file" id="id_bill_file" accept=".pdf,.jpg,.jpeg,.png,.webp">
-        <div class="help">PDF, JPG, PNG or WEBP, up to 10 MB.{% if purchase.bill_file %} Choosing a file replaces the current one.{% endif %}</div>
+        <input type="file" name="bill_file" id="id_bill_file" accept=".pdf,.jpg,.jpeg,.png,.webp" data-max-mb="{{ MAX_UPLOAD_MB }}">
+        <div class="help">PDF, JPG, PNG or WEBP, up to {{ MAX_UPLOAD_MB }} MB.{% if purchase.bill_file %} Choosing a file replaces the current one.{% endif %}</div>
         {% for e in form.bill_file.errors %}<div class="error">{{ e }}</div>{% endfor %}
       </div>
       {% include "partials/field.html" with field=form.remarks class="span-all" label="Remarks for this invoice" %}

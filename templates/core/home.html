@@ -10,7 +10,7 @@
   </div>
   <div class="actions">
     <a class="btn" href="{% url 'analytics:overview' %}">{% include "partials/icon.html" with name="chart" %} Analytics</a>
-    <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New purchase</a>
+    <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New item</a>
   </div>
 </div>
 
@@ -85,7 +85,7 @@
     <div class="empty" style="padding:24px">
       <div class="empty-icon">{% include "partials/icon.html" with name="receipt" %}</div>
       <h2>Nothing here yet</h2><p>Record your first invoice, or upload many at once.</p>
-      <div class="actions" style="justify-content:center"><a class="btn btn-primary" href="{% url 'purchases:create' %}">New purchase</a>
+      <div class="actions" style="justify-content:center"><a class="btn btn-primary" href="{% url 'purchases:create' %}">New item</a>
         <a class="btn" href="{% url 'purchases:bulk_upload' %}">Bulk upload</a></div>
     </div>
     {% endif %}

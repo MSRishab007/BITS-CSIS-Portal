@@ -393,7 +393,6 @@ BULK_STEPS = [
     (3, "Review", "Preview & check"),
     (4, "Import", "Atomic transaction"),
 ]
-BULK_MAX_SIZE = 5 * 1024 * 1024
 
 
 def _bulk_dir():
@@ -447,8 +446,8 @@ def bulk_upload(request):
             error = "Choose a file to upload."
         elif not upload.name.lower().endswith((".xlsx", ".csv")):
             error = "Upload the .xlsx or .csv template."
-        elif upload.size > BULK_MAX_SIZE:
-            error = "The file is larger than 5 MB."
+        elif upload.size > settings.BULK_UPLOAD_MAX_MB * 1024 * 1024:
+            error = f"The file is larger than {settings.BULK_UPLOAD_MAX_MB} MB. Split it into smaller files."
         if error:
             context["file_error"] = error
             return render(request, "purchases/bulk_upload.html", context)

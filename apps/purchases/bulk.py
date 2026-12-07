@@ -603,7 +603,7 @@ class Lookups:
     @staticmethod
     def record_type(v):
         low = str(v).strip().lower()
-        if low in ("", "purchase", "new purchase", "purchase with bill"):
+        if low in ("", "purchase", "new purchase", "purchase with bill", "add item", "new item", "item"):
             return Purchase.Kind.PURCHASE
         if low in ("existing asset", "existing", "legacy", "no bill", "existing asset (no bill)"):
             return Purchase.Kind.EXISTING

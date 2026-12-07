@@ -243,8 +243,14 @@ BACKUP_DIR = _path(env("BACKUP_DIR", default="backups"))
 BACKUP_KEEP_DAYS = env("BACKUP_KEEP_DAYS")
 
 # Reject request bodies larger than this (bulk uploads included).
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
-FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+# Largest file accepted per upload. Bills and log attachments (scanned PDFs,
+# photos): MAX_UPLOAD_MB. Bulk-upload spreadsheets: BULK_UPLOAD_MAX_MB (a 10 MB
+# .xlsx already holds far more rows than a bulk upload needs, and bigger ones
+# take long to check). Nginx's client_max_body_size must be a little above the larger.
+MAX_UPLOAD_MB = env.int("MAX_UPLOAD_MB", default=50)
+BULK_UPLOAD_MAX_MB = env.int("BULK_UPLOAD_MAX_MB", default=10)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024      # form fields other than files
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024       # larger files are streamed to a temp file, not kept in memory
 
 # --------------------------------------------------------------------------
 # Security
@@ -310,7 +316,7 @@ if not DEBUG and not TESTING and env.bool("LOG_TO_FILE", default=True):
 # --------------------------------------------------------------------------
 # Portal
 # --------------------------------------------------------------------------
-PORTAL_NAME = "Asset & Purchase Portal"
+PORTAL_NAME = "CSIS Asset Inventory"
 DEPARTMENT_NAME = env("DEPARTMENT_NAME", default="Department of Computer Science & Information Systems")
 DEPARTMENT_SHORT = env("DEPARTMENT_SHORT", default="CSIS")
 INSTITUTE_NAME = "BITS Pilani"

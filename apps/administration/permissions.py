@@ -1,8 +1,8 @@
 """Who may manage whom.
 
-* Admin and HoD can open the management screens.
-* Only an Admin (or superuser) can create, edit or reset an Admin account,
-  or give someone the Admin role.
+* Admin and HoD can open the People and Lists & fields pages.
+* The HoD's view is read-only: only an Admin (or superuser) adds, edits,
+  deactivates or resets people, or changes the lists and custom fields.
 * Nobody can deactivate themselves or change their own role here, so the
   last manager can't lock themselves out by accident.
 """
@@ -20,6 +20,19 @@ def manager_required(view):
             from django.contrib.auth.views import redirect_to_login
             return redirect_to_login(request.get_full_path())
         if not request.user.can_manage_faculty:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+def viewer_required(view):
+    """Pages the HoD may look at but not change (People, Lists & fields)."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            from django.contrib.auth.views import redirect_to_login
+            return redirect_to_login(request.get_full_path())
+        if not request.user.can_view_people:
             raise PermissionDenied
         return view(request, *args, **kwargs)
     return wrapper

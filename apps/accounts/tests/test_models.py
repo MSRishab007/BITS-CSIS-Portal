@@ -29,7 +29,9 @@ class UserModelTests(TestCase):
     def test_hod_permissions(self):
         u = User.objects.create_user(f"hod@{DOMAIN}", "x", full_name="HoD", role=Role.HOD)
         self.assertTrue(u.can_view_all_records)
-        self.assertTrue(u.can_manage_faculty)
+        self.assertTrue(u.can_view_people)          # sees People and Lists & fields…
+        self.assertFalse(u.can_manage_faculty)      # …but only an Admin adds or changes them
+        self.assertFalse(u.can_manage_settings)
         self.assertFalse(u.is_portal_admin)
 
     def test_other_domains_rejected(self):

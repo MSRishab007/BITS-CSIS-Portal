@@ -315,6 +315,26 @@
     };
   };
 
+  // ---------------------------------------------------------------- file size check
+  // Inputs marked data-max-mb refuse an oversized file straight away, before a
+  // long upload that the server would reject anyway.
+  document.addEventListener("change", (e) => {
+    const input = e.target;
+    if (!input.matches?.("input[type=file][data-max-mb]")) return;
+    const max = Number(input.dataset.maxMb) * 1024 * 1024;
+    const big = [...(input.files || [])].find((f) => f.size > max);
+    const box = input.closest(".field, form") || input.parentElement;
+    box.querySelector(".error.size-error")?.remove();
+    if (!big) { input.setCustomValidity(""); return; }
+    const mb = (big.size / 1048576).toFixed(1);
+    const msg = `“${big.name}” is ${mb} MB; the limit is ${input.dataset.maxMb} MB. Scan at a lower resolution or save a smaller PDF.`;
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const err = document.createElement("div");
+    err.className = "error size-error"; err.setAttribute("role", "alert"); err.textContent = msg;
+    (input.hidden ? input.closest("label") || input : input).insertAdjacentElement("afterend", err);
+  }, true);
+
   // ---------------------------------------------------------------- live search
   // Highlight the searched words in the result rows (invoice, vendor, faculty,
   // what-matched note), dim the old results while new ones load, and let "/"

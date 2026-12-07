@@ -5,12 +5,12 @@
 <div class="page-head">
   <div>
     <div class="eyebrow">{% if user.can_view_all_records %}Department{% else %}Your records{% endif %}</div>
-    <h1>{% if user.can_view_all_records %}All purchases{% else %}My purchases{% endif %}</h1>
+    <h1>{% if user.can_view_all_records %}All items{% else %}My items{% endif %}</h1>
     <p id="list-count">{{ page.paginator.count }} invoice{{ page.paginator.count|pluralize }}{% if f.is_filtered %} match{% if page.paginator.count == 1 %}es{% endif %} your filters{% endif %}.</p>
   </div>
   <div class="actions">
     <a class="btn" id="export-link" hx-boost="false" data-download="Purchases export" href="{% url 'purchases:export' %}?{{ querystring }}" title="Download what's shown as Excel">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
-    <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New purchase</a></div>
+    <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New item</a></div>
 </div>
 
 <section class="card">
@@ -68,7 +68,7 @@
       <a class="btn" href="?period=all">{% include "partials/icon.html" with name="undo" %} Clear search and filters</a>
     {% else %}
       <p>Record your first invoice and its items. It takes about a minute.</p>
-      <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New purchase</a>
+      <a class="btn btn-primary" href="{% url 'purchases:create' %}">{% include "partials/icon.html" with name="plus" %} New item</a>
     {% endif %}
   </div>
   {% endif %}

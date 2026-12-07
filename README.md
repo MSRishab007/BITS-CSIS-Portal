@@ -389,6 +389,7 @@ Settings are read from environment variables or a `.env` file (see
 | `GOOGLE_REQUIRE_WORKSPACE`, `GOOGLE_HOSTED_DOMAINS` | Accept only institute-managed Google accounts | `True`, any Workspace domain |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` | SMTP for reminders; off while `EMAIL_HOST` is empty | empty, `587`, TLS |
 | `WARRANTY_REMINDER_DAYS`, `WARRANTY_DIGEST_TO` | Reminder stages; summary recipients | `60,30,7`; every active HoD |
+| `BACKUP_EMAIL_TO`, `BACKUP_EMAIL_MAX_MB` | Weekly email backup (Excel + database without passwords); off while empty | empty, `18` |
 | `PUBLIC_UNIT_PAGES` | Whether scanning a label shows its basic card without sign-in | `True` |
 | `DEMO_MODE`, `DEMO_PASSWORD` | Demonstration banner and sign-in helpers; **never enable in production** | off |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | Names shown in the interface | the CSIS department |
@@ -431,6 +432,9 @@ Setup and updates are scripted:
 sudo bash deploy/scripts/setup.sh https://csisdata.bits-pilani.ac.in/assets   # once
 sudo bash deploy/scripts/update.sh                                             # each new version
 ```
+
+Or with Docker: `docker compose up -d --build` (Dockerfile, docker-compose.yml;
+DEPLOYMENT.md, "Running with Docker").
 
 The portal can run under a path of an existing site (`URL_PREFIX=/assets`): Nginx
 forwards `/assets/…` with the prefix removed, Django adds it back to every link,

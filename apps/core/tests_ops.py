@@ -111,3 +111,51 @@ class NginxBillTests(OpsBase):
         self.assertEqual(r.content, b"")  # Nginx sends the bytes, not Django
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(reverse("purchases:bill", args=[self.purchase.pk])).status_code, 404)
+
+
+@override_settings(BACKUP_EMAIL_TO=["office@" + DOMAIN], BACKUP_EMAIL_MAX_MB=18,
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class EmailBackupTests(OpsBase):
+    def send(self, *args):
+        from django.core import mail
+        out = StringIO()
+        call_command("email_backup", *args, stdout=out)
+        return mail.outbox, out.getvalue()
+
+    def test_sends_excel_and_restorable_database_without_passwords(self):
+        outbox, _ = self.send()
+        self.assertEqual(len(outbox), 1)
+        msg = outbox[0]
+        self.assertEqual(msg.to, ["office@" + DOMAIN])
+        names = [a[0] for a in msg.attachments]
+        self.assertTrue(names[0].endswith(".xlsx") and names[1].endswith(".tar.gz"), names)
+        self.assertIn("Invoices / records : 1", msg.body)
+
+        archive = self.tmp / names[1]
+        archive.write_bytes(msg.attachments[1][1])
+        with tarfile.open(archive) as tar:
+            tar.extract("db.sqlite3", self.tmp / "x", filter="data")
+        con = sqlite3.connect(self.tmp / "x" / "db.sqlite3")
+        hashes = {r[0] for r in con.execute("select password from accounts_user")}
+        self.assertTrue(hashes and all(h.startswith("!") for h in hashes), hashes)
+        self.assertEqual(con.execute("select count(*) from django_session").fetchone()[0], 0)
+        con.close()
+        # the same restore command as for full backups loads it
+        target = self.tmp / "restored" / "db.sqlite3"
+        call_command("portal_restore", str(archive), "--yes", "--database", str(target),
+                     "--media", str(self.tmp / "m"), stdout=StringIO())
+        con = sqlite3.connect(target)
+        self.assertEqual(con.execute("select invoice_number from purchases_purchase").fetchall(), [("OPS/1",)])
+        con.close()
+
+    @override_settings(BACKUP_EMAIL_MAX_MB=0)
+    def test_too_big_sends_excel_only(self):
+        outbox, _ = self.send()
+        self.assertEqual(len(outbox[0].attachments), 1)
+        self.assertIn("over the 0 MB email limit", outbox[0].body)
+
+    @override_settings(BACKUP_EMAIL_TO=[])
+    def test_off_without_recipients(self):
+        outbox, out = self.send()
+        self.assertEqual(outbox, [])
+        self.assertIn("is off", out)

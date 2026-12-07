@@ -1,0 +1,40 @@
+# CSIS Asset Inventory with Docker (DEPLOYMENT.md, "Running with Docker").
+#
+#   cp .env.docker.example .env     # then edit it
+#   mkdir -p data && sudo chown 1000:1000 data
+#   docker compose up -d --build
+#
+# The portal listens on 127.0.0.1:8000 (only this machine); the host's Nginx
+# forwards https://csisdata.bits-pilani.ac.in/assets/ to it
+# (deploy/nginx/asset-portal-docker.conf).
+# Everything that matters is in ./data: database, bills, backups, logs.
+
+services:
+  web:
+    build: .
+    image: csis-asset-inventory
+    env_file: .env
+    command: web
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-8000}:8000"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request as u; h=os.environ.get('ALLOWED_HOSTS','localhost').split(',')[0]; u.urlopen(u.Request('http://127.0.0.1:8000/healthz/', headers={'Host': h}), timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  scheduler:
+    image: csis-asset-inventory
+    env_file: .env
+    command: scheduler
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy

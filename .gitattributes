@@ -16,3 +16,5 @@
 *.xlsx   binary
 *.pdf    binary
 *.sqlite3 binary
+Dockerfile text eol=lf
+*.yml     text eol=lf

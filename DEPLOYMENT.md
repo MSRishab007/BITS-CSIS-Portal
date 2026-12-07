@@ -12,7 +12,8 @@ start with `/assets/`.
 | [B](#part-b-accounts-and-passwords) | First Admin, adding people, passwords, lock-outs | 10 min |
 | [C](#part-c-sign-in-with-google) | Sign in with Google (BITS accounts) | 15 min |
 | [D](#part-d-warranty-reminder-emails) | Warranty reminder emails | 15 min |
-| [E](#part-e-running-it) | Backups, updates, logs, troubleshooting | reference |
+| [E](#part-e-running-it) | Backups (nightly, weekly email, Google Drive), updates, logs, troubleshooting | reference |
+| [Docker](#running-with-docker-instead-of-part-a) | The same, with Docker containers instead of part A | 30 min |
 
 ```
                                      ┌─ /assets/static/…  CSS, JS, logo (Nginx, cached)
@@ -446,6 +447,7 @@ After any change: `sudo systemctl restart asset-portal`.
 | `PUBLIC_UNIT_PAGES` | `True`: scanning a label shows anyone the unit's basic card. `False`: sign-in first |
 | `MAX_UPLOAD_MB` / `BULK_UPLOAD_MAX_MB` | largest bill or attachment (50) / bulk spreadsheet (10). Nginx allows 55 MB (`client_max_body_size` in the snippet) |
 | `BACKUP_KEEP_DAYS` | nightly backups kept (14) |
+| `BACKUP_EMAIL_TO`, `BACKUP_EMAIL_MAX_MB` | weekly email backup recipients (empty = off); attachment limit (18) |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | shown in the sidebar, page titles and emails |
 | `GOOGLE_*` | part C |
 | `EMAIL_*`, `DEFAULT_FROM_EMAIL`, `WARRANTY_*` | part D |
@@ -479,6 +481,72 @@ sudo systemctl start asset-portal
 
 The current database is kept as `db.sqlite3.before-restore-<time>`, and the backup is
 checked before anything is replaced.
+
+### Weekly email backup
+
+Every **Monday at 07:30** the portal can email a copy of all its records, so a copy
+exists away from the server even if nobody has set up anything else. To turn it on, set up email
+(part D), add the recipients to `.env` and restart:
+
+```ini
+BACKUP_EMAIL_TO=hod.csis@pilani.bits-pilani.ac.in,csis.assets@pilani.bits-pilani.ac.in
+```
+
+Each email has two attachments:
+
+| File | What it is |
+|---|---|
+| `csis-assets-<date>.xlsx` | every item with its invoice, units, warranty and custom fields; opens in Excel |
+| `csis-assets-data-<date>.tar.gz` | a copy of the database that `portal_restore` can load. **Passwords and sign-in sessions are removed** from it, so the email is safe to keep in a mailbox |
+
+**Bills are not attached:** together they're far bigger than an email allows. They're in
+the nightly backups on the server (and in the Google Drive copy below, if you set it up).
+If the database copy ever grows past `BACKUP_EMAIL_MAX_MB` (18 MB; Gmail's limit is 25 MB
+per email), only the Excel file is sent and the email says so.
+
+Try it straight away: `sudo systemctl start asset-portal-email-backup`, or send it to yourself with
+`sudo -u portal /srv/asset-portal/venv/bin/python manage.py email_backup --to you@pilani.bits-pilani.ac.in`.
+
+**Restoring from an emailed copy** (e.g. the server was lost and there's no other backup):
+install the portal on a new server (part A), save the `.tar.gz` attachment there, then:
+
+```bash
+sudo systemctl stop asset-portal
+sudo -u portal /srv/asset-portal/venv/bin/python manage.py portal_restore csis-assets-data-2026-12-14.tar.gz
+sudo systemctl start asset-portal
+sudo -u portal /srv/asset-portal/venv/bin/python manage.py changepassword your.email@pilani.bits-pilani.ac.in
+```
+
+Everyone else then gets a new temporary password from **People → Reset password** (or signs
+in with Google). All records come back; only the bill files are missing.
+
+### Full backups to Google Drive (bills included)
+
+For a complete off-server copy without a second machine, copy the nightly archives to a
+Google Drive folder with [rclone](https://rclone.org):
+
+1. Install rclone: `sudo -v ; curl https://rclone.org/install.sh | sudo bash`
+2. Connect it to Drive, as the `portal` user. Use a department account, not a personal one:
+
+   ```bash
+   sudo -u portal rclone config
+   ```
+
+   Choose `n` (new remote) and name it `gdrive`. For the storage type choose `drive`, leave the client ID and
+   secret empty, and choose scope `drive.file`. Then answer **`n`** to *"Use web browser to
+   automatically authenticate?"*. rclone prints a command like `rclone authorize "drive" "…"`:
+   run that on **your PC** (download rclone for Windows from rclone.org) and sign in with the
+   department account there. Paste the long code it gives back into the server.
+3. Test it: `sudo -u portal rclone copy /srv/asset-portal/backups gdrive:csis-asset-backups --max-age 2d -v`
+4. Make it nightly. Run `sudo crontab -u portal -e` and add:
+
+   ```
+   15 4 * * * rclone copy /srv/asset-portal/backups gdrive:csis-asset-backups --max-age 2d
+   ```
+
+The Drive folder then keeps every nightly archive (delete old ones there now and then). If
+the BITS Workspace blocks rclone's access to Drive, ask IT to allow it, or use the
+SSH copy to another machine above.
 
 ### Updating to a new version
 
@@ -542,9 +610,84 @@ it refreshes the Nginx snippet and keeps your `.env`.
 | `systemd/asset-portal.service` | the site |
 | `systemd/asset-portal-backup.service`, `.timer` | nightly backup, 02:30 |
 | `systemd/asset-portal-reminders.service`, `.timer` | warranty emails, 09:00 |
+| `systemd/asset-portal-email-backup.service`, `.timer` | weekly email backup, Monday 07:30 |
+| `nginx/asset-portal-docker.conf` | the `/assets/` snippet for the Docker setup |
+| `docker/entrypoint.sh`, `docker/scheduler.sh` | the containers' start and job scripts |
 | `scripts/setup.sh` | first-time setup (`setup.sh https://host/path`) |
 | `scripts/update.sh` | install a new version |
 | `scripts/offsite-copy.sh` | copy backups to another machine |
+
+---
+
+## Running with Docker (instead of part A)
+
+If IT prefers containers, the same portal runs with Docker. Parts B–E still apply; only
+the commands are run through `docker compose`. Everything is in this repository:
+
+| File | What |
+|---|---|
+| `Dockerfile` | the image: Python 3.12, the portal, static files built in |
+| `docker-compose.yml` | two containers: `web` (the portal on `127.0.0.1:8000`) and `scheduler` (backups, reminders, weekly email) |
+| `.env.docker.example` | the settings to copy to `.env` |
+| `deploy/nginx/asset-portal-docker.conf` | the Nginx snippet for the csisdata site |
+
+Differences from the standard setup: the container serves its own CSS/JS and streams bills
+itself (no Nginx file hand-off), and the jobs run in the `scheduler` container instead of
+systemd timers. All data is in the `data/` folder next to `docker-compose.yml`:
+`data/db.sqlite3`, `data/media/` (bills), `data/backups/` and `data/logs/`.
+
+### Install
+
+Docker Engine with the Compose plugin must be installed (`docker compose version` works).
+If it isn't, see https://docs.docker.com/engine/install/ubuntu/.
+
+```bash
+sudo git clone https://github.com/MSRishab007/BITS-CSIS-Portal.git /srv/asset-portal-docker
+cd /srv/asset-portal-docker
+
+sudo cp .env.docker.example .env
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # copy this into SECRET_KEY
+sudo nano .env                                                  # set SECRET_KEY; check the address lines
+sudo chmod 600 .env
+
+sudo mkdir -p data && sudo chown 1000:1000 data                 # the container's user owns the data
+sudo docker compose up -d --build                               # first build takes 2–5 minutes
+sudo docker compose ps                                          # web should become "healthy"
+```
+
+Then connect `/assets` in Nginx: copy the snippet and add one line to the csisdata
+`server { listen 443 … }` block, as in A3:
+
+```bash
+sudo cp deploy/nginx/asset-portal-docker.conf /etc/nginx/snippets/
+sudo nano /etc/nginx/sites-enabled/<csisdata file>
+#   add:   include snippets/asset-portal-docker.conf;
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Create the first Admin:
+
+```bash
+sudo docker compose exec web python manage.py createsuperuser
+```
+
+### Everyday commands (run in `/srv/asset-portal-docker`)
+
+| Task | Command |
+|---|---|
+| Status | `sudo docker compose ps` |
+| Logs | `sudo docker compose logs -f web` / `… logs -f scheduler` |
+| Restart after editing `.env` | `sudo docker compose up -d` |
+| Any `manage.py` command | `sudo docker compose exec web python manage.py <command>`, e.g. `changepassword you@pilani.bits-pilani.ac.in`, `axes_reset_username …`, `sendtestemail …` |
+| Backup now | `sudo docker compose exec web python manage.py portal_backup` |
+| Update to a new version | `sudo git pull && sudo docker compose up -d --build` (back up first) |
+| Restore | `sudo docker compose stop` then `sudo docker compose run --rm web python manage.py portal_restore /data/backups/<file>.tar.gz --yes` then `sudo docker compose up -d` |
+
+Scheduled times are Indian time and can be changed in `.env` (`BACKUP_AT`, `REMINDERS_AT`,
+`EMAIL_BACKUP_DAY`, `EMAIL_BACKUP_AT`). A job missed while the containers were stopped runs
+at its next time. For off-server copies, copy `data/backups/` (rclone or the SSH copy work the
+same way; use the host path `/srv/asset-portal-docker/data/backups`).
+
 
 ---
 

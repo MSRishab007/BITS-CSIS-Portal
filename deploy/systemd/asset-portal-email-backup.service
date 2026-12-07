@@ -1,0 +1,16 @@
+# /etc/systemd/system/asset-portal-email-backup.service
+# Emails the weekly data copy (Excel + database without passwords) to
+# BACKUP_EMAIL_TO. Run by hand: sudo systemctl start asset-portal-email-backup
+[Unit]
+Description=Weekly email backup of the CSIS Asset Inventory
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=portal
+Group=portal
+WorkingDirectory=/srv/asset-portal/app
+EnvironmentFile=/srv/asset-portal/app/.env
+ExecStart=/srv/asset-portal/venv/bin/python manage.py email_backup
+Nice=10

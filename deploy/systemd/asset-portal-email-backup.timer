@@ -1,0 +1,12 @@
+# /etc/systemd/system/asset-portal-email-backup.timer
+# Every Monday at 07:30 server time (after the nightly full backup).
+[Unit]
+Description=Weekly email backup of the CSIS Asset Inventory
+
+[Timer]
+OnCalendar=Mon *-*-* 07:30:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

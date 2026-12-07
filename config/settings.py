@@ -41,6 +41,8 @@ env = environ.Env(
     DEFAULT_FROM_EMAIL=(str, ""),
     WARRANTY_REMINDER_DAYS=(list, [60, 30, 7]),
     WARRANTY_DIGEST_TO=(list, []),
+    BACKUP_EMAIL_TO=(list, []),
+    BACKUP_EMAIL_MAX_MB=(int, 18),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -241,6 +243,12 @@ WARRANTY_REMINDER_DAYS = sorted({int(d) for d in env("WARRANTY_REMINDER_DAYS") i
 # Who gets the department summary; empty = every active HoD.
 WARRANTY_DIGEST_TO = [e.strip().lower() for e in env("WARRANTY_DIGEST_TO") if e.strip()]
 
+# Weekly email backup (manage.py email_backup): Excel of all records plus a
+# restorable database copy without passwords. Off while BACKUP_EMAIL_TO is empty.
+# Gmail accepts 25 MB per email; attachments grow about a third when sent.
+BACKUP_EMAIL_TO = [e.strip() for e in env("BACKUP_EMAIL_TO") if e.strip()]
+BACKUP_EMAIL_MAX_MB = env("BACKUP_EMAIL_MAX_MB")
+
 # Sign in with Google (apps/accounts/google.py). Off until both are set.
 # Only existing, active portal users can sign in this way; the verified email
 # must be in ALLOWED_EMAIL_DOMAINS and (by default) a Google Workspace account.
@@ -261,6 +269,10 @@ USE_TZ = True
 # Static & uploaded files
 # --------------------------------------------------------------------------
 STATIC_URL = "static/"
+if URL_PREFIX:
+    # Spelled out in full: a relative STATIC_URL gets the prefix only once a
+    # request has set it, and WhiteNoise (Docker, Render) reads it at start-up.
+    STATIC_URL = f"{URL_PREFIX}/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 

@@ -56,10 +56,11 @@ echo "==> Python packages"
 if [[ ! -x "$BASE/venv/bin/python" ]]; then
   if ! "$PY3" -m venv "$BASE/venv" 2>/dev/null; then
     rm -rf "$BASE/venv"
-    if command -v uv >/dev/null; then uv venv --python "$PY3" "$BASE/venv"
+    UV="$(command -v uv || echo "$HOME/.local/bin/uv")"
+    if [[ -x "$UV" ]]; then "$UV" venv --seed --python "$PY3" "$BASE/venv"   # --seed: include pip
     else
       echo "Python's venv module is missing (Ubuntu package python3-venv) and there's no sudo to install it."
-      echo "Install uv instead (no admin rights), then run this script again:"
+      echo "Install uv instead (no admin rights; it makes the same environment), then run this script again:"
       echo "    curl -LsSf https://astral.sh/uv/install.sh | sh  &&  source ~/.local/bin/env"
       exit 1
     fi

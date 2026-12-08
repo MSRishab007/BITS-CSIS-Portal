@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# CSIS Asset Inventory with rootless Podman (no sudo). Two containers, run as
+# systemd *user* services (Podman "Quadlet" units), so they
+#   * restart by themselves if they crash or stop answering (health check),
+#   * start again when the server reboots (needs "linger", see below).
+#
+#   podmanctl install    build the image, write the units, start (safe to repeat)
+#   podmanctl status     containers, health, address
+#   podmanctl logs       follow the portal's log (Ctrl+C to stop)
+#   podmanctl restart    after editing .env
+#   podmanctl update     backup, git pull, rebuild, restart
+#   podmanctl stop|start
+#   podmanctl backup     full backup now (database + bills)
+#   podmanctl manage …   any manage.py command, e.g. podmanctl manage createsuperuser
+#   podmanctl uninstall  stop and remove the containers and units (keeps data/)
+#
+# Layout (next to this code):   <base>/app   code + .env (settings)
+#                               <base>/data  database, bills, backups, logs  <- keep safe
+set -euo pipefail
+
+APP="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+BASE="$(dirname "$APP")"
+DATA="$BASE/data"
+IMAGE="localhost/csis-inventory:latest"
+WEB="csis-inventory"
+JOBS="csis-inventory-scheduler"
+UNITS="$HOME/.config/containers/systemd"
+setting() { grep -m1 "^$1=" "$APP/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' ; }
+PORT="$(setting PORTAL_PORT)"; PORT="${PORT:-8081}"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+sysd() { systemctl --user "$@"; }
+
+healthy() {
+  python3 - "$PORT" <<'PYEOF' 2>/dev/null
+import sys, urllib.request as u
+r = u.urlopen(u.Request(f"http://127.0.0.1:{sys.argv[1]}/healthz/", headers={"Host": "localhost"}), timeout=5)
+sys.exit(0 if r.status == 200 else 1)
+PYEOF
+}
+
+wait_healthy() {
+  for _ in $(seq 1 60); do healthy && return 0; sleep 2; done
+  return 1
+}
+
+check_linger() {
+  if [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" == "yes" ]]; then return 0; fi
+  loginctl enable-linger "$USER" 2>/dev/null || true
+  [[ "$(loginctl show-user "$USER" -p Linger --value 2>/dev/null)" == "yes" ]]
+}
+
+take_down_old_install() {
+  # The earlier non-container install (deploy/user/): cron jobs + Gunicorn on the same port.
+  if crontab -l 2>/dev/null | grep -q "# >>> asset-portal"; then
+    crontab -l | sed '/# >>> asset-portal/,/# <<< asset-portal/d' | crontab -
+    say "    removed the old install's cron jobs"
+  fi
+  if [[ -f "$BASE/run/gunicorn.pid" ]] && kill -0 "$(cat "$BASE/run/gunicorn.pid")" 2>/dev/null; then
+    kill -TERM "$(cat "$BASE/run/gunicorn.pid")"; sleep 3
+    say "    stopped the old install's portal"
+  fi
+  rm -f "$BASE/run/gunicorn.pid"
+}
+
+write_units() {
+  mkdir -p "$UNITS"
+  local common
+  common="Image=$IMAGE
+Volume=$DATA:/data
+Volume=$APP/.env:/app/.env:ro
+# The host user becomes the container's \"portal\" user (uid 1000), so files in
+# data/ stay owned by you and are readable on the host.
+UserNS=keep-id:uid=1000,gid=1000
+Environment=TZ=Asia/Kolkata
+LogDriver=journald"
+  cat > "$UNITS/$WEB.container" <<UNIT
+# CSIS Asset Inventory: the website. Written by deploy/podman/podmanctl.
+[Unit]
+Description=CSIS Asset Inventory (web)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=$WEB
+$common
+Exec=web
+PublishPort=127.0.0.1:$PORT:8000
+HealthCmd=python -c "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/healthz/', headers={'Host': 'localhost'}), timeout=5)"
+HealthInterval=60s
+HealthTimeout=10s
+HealthRetries=3
+HealthStartPeriod=60s
+HealthOnFailure=kill
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target
+UNIT
+  cat > "$UNITS/$JOBS.container" <<UNIT
+# CSIS Asset Inventory: nightly backup, warranty reminders, weekly email backup.
+[Unit]
+Description=CSIS Asset Inventory (scheduled jobs)
+After=$WEB.service
+
+[Container]
+ContainerName=$JOBS
+$common
+Exec=scheduler
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+UNIT
+}
+
+build() {
+  say "==> Building the image (first time: a few minutes)"
+  podman build -t "$IMAGE" "$APP"
+}
+
+running() { podman container exists "$1" && [[ "$(podman inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == "true" ]]; }
+
+exec_manage() {
+  local tty=()
+  [[ -t 0 && -t 1 ]] && tty=(-it)
+  podman exec "${tty[@]}" "$WEB" python manage.py "$@"
+}
+
+cmd="${1:-status}"; shift || true
+case "$cmd" in
+  install)
+    command -v podman >/dev/null || die "podman isn't installed (ask IT: apt install podman)."
+    [[ -f "$APP/.env" ]] || die "$APP/.env is missing. Copy .env.docker.example to $APP/.env and fill it in (see DEPLOYMENT.md)."
+    podman info >/dev/null 2>&1 || die "podman can't run for $USER (check /etc/subuid and /etc/subgid with IT). Output: $(podman info 2>&1 | tail -3)"
+    say "==> Checking that services can keep running after you log out"
+    if ! check_linger; then
+      say ""
+      say "  'Linger' is off for $USER, so the containers would stop when you log out and"
+      say "  wouldn't start after a reboot. Ask IT to run this once:"
+      say ""
+      say "      sudo loginctl enable-linger $USER"
+      say ""
+      say "  then run:  $0 install"
+      exit 1
+    fi
+    mkdir -p "$DATA"
+    say "==> Taking down the earlier install, if any"
+    take_down_old_install
+    build
+    say "==> Writing the services"
+    write_units
+    sysd daemon-reload
+    sysd restart "$WEB.service"
+    if wait_healthy; then
+      sysd restart "$JOBS.service"
+      say ""
+      say "Done. The portal is running in Podman on http://127.0.0.1:$PORT ($(setting PORTAL_BASE_URL)/)."
+      say "It restarts by itself if it stops, and starts again after a reboot."
+      say "Next: $0 status   |   first Admin (if none yet): $0 manage createsuperuser"
+    else
+      die "the portal didn't start. See: $0 logs"
+    fi ;;
+  status)
+    for c in "$WEB" "$JOBS"; do
+      if running "$c"; then
+        h="$(podman inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null || true)"
+        say "$c: running${h:+ ($h)}, since $(podman inspect -f '{{.State.StartedAt}}' "$c" | cut -d. -f1)"
+      else say "$c: NOT running"; fi
+    done
+    healthy && say "Answers on 127.0.0.1:$PORT: OK" || say "Answers on 127.0.0.1:$PORT: NO"
+    say "Address: $(setting PORTAL_BASE_URL)/"
+    say "Data: $(du -sh "$DATA" 2>/dev/null | cut -f1)   Backups: $(ls "$DATA/backups" 2>/dev/null | wc -l) files"
+    say "Linger (start at boot): $(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo unknown)" ;;
+  logs) podman logs -f --tail 100 "$WEB" ;;
+  jobs-logs) podman logs -f --tail 100 "$JOBS" ;;
+  restart)
+    sysd restart "$WEB.service"; wait_healthy && say "Portal restarted." || die "not answering; see $0 logs"
+    sysd restart "$JOBS.service" ;;
+  stop) sysd stop "$JOBS.service" "$WEB.service"; say "Stopped (starts again at the next reboot; '$0 start' to start now)." ;;
+  start) sysd start "$WEB.service"; wait_healthy && sysd start "$JOBS.service" && say "Started." ;;
+  update)
+    say "==> Backup"; exec_manage portal_backup
+    say "==> Code"; git -C "$APP" pull --ff-only
+    build
+    write_units; sysd daemon-reload
+    say "==> Restart"; "$0" restart
+    podman image prune -f >/dev/null 2>&1 || true ;;
+  backup) exec_manage portal_backup ;;
+  manage) exec_manage "$@" ;;
+  uninstall)
+    sysd stop "$JOBS.service" "$WEB.service" 2>/dev/null || true
+    rm -f "$UNITS/$WEB.container" "$UNITS/$JOBS.container"
+    sysd daemon-reload
+    say "Removed the services. Your data is still in $DATA." ;;
+  *) sed -n '2,18p' "$0"; exit 1 ;;
+esac

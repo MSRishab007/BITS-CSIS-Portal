@@ -1,7 +1,7 @@
 # CSIS Asset Inventory: container image.
 # Build and run with docker compose (see DEPLOYMENT.md, "Running with Docker"):
 #   docker compose up -d --build
-FROM python:3.12-slim-bookworm
+FROM docker.io/library/python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

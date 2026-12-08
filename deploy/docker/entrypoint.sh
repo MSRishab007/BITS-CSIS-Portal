@@ -16,7 +16,12 @@ mkdir -p /data/media /data/backups /data/logs
 case "$1" in
   web)
     python manage.py migrate --noinput
-    exec gunicorn config.wsgi:application \
+    # Gunicorn 24+ opens a control socket in the working directory, which is
+    # read-only here; it isn't needed, so turn it off where that option exists.
+    extra=""
+    gunicorn --help 2>/dev/null | grep -q -- "--no-control-socket" && extra="--no-control-socket"
+    # shellcheck disable=SC2086
+    exec gunicorn config.wsgi:application $extra \
       --bind 0.0.0.0:8000 \
       --workers "${GUNICORN_WORKERS:-3}" --threads 2 --worker-class gthread \
       --timeout 120 --graceful-timeout 30 \

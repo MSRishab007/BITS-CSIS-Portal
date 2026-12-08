@@ -1,7 +1,7 @@
 # Hosting the portal at csisdata.bits-pilani.ac.in
 
 > **On CSIS-WEB (no sudo, IT runs Nginx):** follow
-> [Without sudo](#without-sudo-csis-web-it-runs-the-web-server). Parts A and the
+> [With Podman](#with-podman-csis-web-no-sudo). Parts A and the
 > systemd parts below are for a server where you have `sudo`. The path (`/assets`,
 > `/inventory`, …) is a single setting, `URL_PREFIX`; this guide uses `/assets` in its examples.
 
@@ -18,7 +18,8 @@ start with `/assets/`.
 | [C](#part-c-sign-in-with-google) | Sign in with Google (BITS accounts) | 15 min |
 | [D](#part-d-warranty-reminder-emails) | Warranty reminder emails | 15 min |
 | [E](#part-e-running-it) | Backups (nightly, weekly email, Google Drive), updates, logs, troubleshooting | reference |
-| [Without sudo](#without-sudo-csis-web-it-runs-the-web-server) | **CSIS-WEB:** install as the `inventory` user; IT forwards `/inventory` to `127.0.0.1:8081` | 20 min |
+| [With Podman](#with-podman-csis-web-no-sudo) | **CSIS-WEB (current):** rootless containers as `inventory`, auto-restart; IT forwards `/inventory` to `127.0.0.1:8081` | 20 min |
+| [Without sudo](#without-sudo-csis-web-it-runs-the-web-server) | The same without containers (Python + cron) | 20 min |
 | [Docker](#running-with-docker-instead-of-part-a) | The same, with Docker containers instead of part A | 30 min |
 
 ```
@@ -729,6 +730,92 @@ there. Edit `~/asset-portal/app/.env`, then run `portalctl restart`. The Google 
 `https://csisdata.bits-pilani.ac.in/inventory/accounts/google/callback/`.
 Restoring: `portalctl stop`, then `portalctl manage portal_restore ~/asset-portal/backups/<file>.tar.gz`, then `portalctl start`.
 For off-server copies, use `~/asset-portal/backups`: the Google Drive (rclone) steps work without sudo.
+
+
+---
+
+## With Podman (CSIS-WEB, no sudo)
+
+The portal runs as two rootless Podman containers owned by the `inventory` user. They're
+managed as systemd **user** services (Podman "Quadlet" units), so:
+- **they restart by themselves** if they crash, or if the health check finds the portal not
+  answering for three minutes;
+- **they start again after a reboot.**
+
+IT's Nginx forwards `/inventory/` to `127.0.0.1:8081`.
+
+| In `/home/inventory/csis-inventory/` | What |
+|---|---|
+| `app/` | the code and `.env` (settings) |
+| `data/` | **database, bills, backups, logs: keep this safe** |
+
+| Container | What it does |
+|---|---|
+| `csis-inventory` | the website, published on `127.0.0.1:8081` |
+| `csis-inventory-scheduler` | 02:30 backup, 09:00 warranty reminders, Monday 07:30 email backup |
+
+### 1. Check the server
+
+```bash
+podman --version                              # 4.4 or newer (Ubuntu 24.04 has 4.9)
+podman info >/dev/null && echo "rootless podman: OK"
+loginctl show-user $USER -p Linger            # Linger=yes is needed
+```
+
+If `Linger=no`, try `loginctl enable-linger $USER`. If that's refused, ask IT to run
+`sudo loginctl enable-linger inventory` once. Without linger, the containers stop when you log
+out and don't start after a reboot.
+
+### 2. Get the code and settings
+
+```bash
+cd /home/inventory/csis-inventory
+git clone https://github.com/MSRishab007/BITS-CSIS-Portal.git app      # skip if app/ is already there
+cp -n app/.env.docker.example app/.env                                  # skip if app/.env already exists
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"           # put this in SECRET_KEY
+nano app/.env
+chmod 600 app/.env
+```
+
+An `.env` from the earlier non-container install works as it is. Its file paths are
+ignored inside the container.
+
+### 3. Install and start
+
+```bash
+bash app/deploy/podman/podmanctl install
+```
+
+This builds the image (a few minutes the first time) and writes the two services. It also
+stops and removes the earlier non-container install if there is one, keeping its `data/`.
+Then it starts everything and waits until the portal answers.
+
+### 4. First Admin (if there isn't one yet)
+
+```bash
+alias podmanctl=/home/inventory/csis-inventory/app/deploy/podman/podmanctl   # also add it to ~/.bashrc
+podmanctl manage createsuperuser
+```
+
+### Day to day
+
+| Command | What |
+|---|---|
+| `podmanctl status` | both containers, health, address, data size, linger |
+| `podmanctl logs` / `podmanctl jobs-logs` | follow the website / scheduler logs |
+| `podmanctl restart` | after editing `app/.env` |
+| `podmanctl update` | after pushing new code: backup, `git pull`, rebuild, restart |
+| `podmanctl backup` | full backup now (into `data/backups/`) |
+| `podmanctl manage <command>` | any admin command, e.g. `changepassword you@pilani.bits-pilani.ac.in`, `axes_reset_username …`, `sendtestemail …`, `send_warranty_reminders --dry-run` |
+| `podmanctl stop` / `start` | stop or start (it starts again at the next reboot) |
+| `systemctl --user status csis-inventory` | the service as systemd sees it |
+
+**Restore:** run `podmanctl stop`, then
+`podman run --rm --userns keep-id:uid=1000,gid=1000 -v $PWD/data:/data -v $PWD/app/.env:/app/.env:ro localhost/csis-inventory:latest python manage.py portal_restore /data/backups/<file>.tar.gz --yes`,
+then `podmanctl start`.
+
+**If the image build can't download the Python base image** (`docker.io/library/python`), the
+server can't reach Docker Hub. Ask IT to allow it, or to tell you which registry mirror to use.
 
 
 ---

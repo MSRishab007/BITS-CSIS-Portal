@@ -32,7 +32,7 @@ as_portal "$PY" manage.py check --deploy --fail-level ERROR
 echo "==> Restart"
 cp deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now asset-portal-reminders.timer asset-portal-email-backup.timer >/dev/null 2>&1 || true
+systemctl enable --now asset-portal-reminders.timer asset-portal-email-backup.timer asset-portal-outbox.timer >/dev/null 2>&1 || true
 systemctl reload-or-restart asset-portal
 sleep 2
 systemctl is-active --quiet asset-portal && echo "    portal is running ($after)"

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Activity · Sign-ins{% endblock %}
+{% block content %}
+{% include "activity/_head.html" %}
+{% if failed_30 or locked_30 %}
+<div class="alert alert-info">Last 30 days: {{ failed_30 }} failed sign-in{{ failed_30|pluralize }}{% if locked_30 %}, {{ locked_30 }} lock-out{{ locked_30|pluralize }}{% endif %}.</div>
+{% endif %}
+<section class="card">
+  <form method="get" class="filters activity-filters">
+    {% include "activity/_person.html" %}
+    <div class="field"><label for="f-kind">Event</label><select id="f-kind" name="kind" onchange="this.form.requestSubmit()">
+      <option value="">All events</option>{% for k, l in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    {% include "activity/_period.html" %}
+    <div class="actions"><a class="btn" hx-boost="false" href="?{{ qs_csv }}{% if qs_csv %}&amp;{% endif %}format=csv">{% include "partials/icon.html" with name="download" %} CSV</a></div>
+  </form>
+</section>
+<section class="card">
+  {% if page.object_list %}
+  <div class="table-wrap" style="margin-top:-22px">
+    <table class="table">
+      <thead><tr><th>When</th><th>Person</th><th>Event</th><th>How</th><th>IP address</th><th>Device</th></tr></thead>
+      <tbody>
+      {% for e in page.object_list %}
+        <tr>
+          <td class="nowrap small">{{ e.created_at|date:"j M Y" }}<div class="muted">{{ e.created_at|date:"H:i:s" }}</div></td>
+          <td>{% if e.user %}{{ e.user.full_name }}<div class="small muted">{{ e.user.email }}</div>{% else %}<span class="muted">Unknown</span><div class="small mono">{{ e.username }}</div>{% endif %}</td>
+          <td><span class="badge {% if e.kind == 'IN' %}badge-ok{% elif e.kind == 'FAIL' %}badge-warn{% elif e.kind == 'LOCK' %}badge-error{% endif %}">{{ e.get_kind_display }}</span>{% if e.note %}<div class="small muted">{{ e.note }}</div>{% endif %}</td>
+          <td class="small">{{ e.get_method_display }}</td>
+          <td class="mono small">{{ e.ip_address|default:"—" }}</td>
+          <td class="small">{{ e.device|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "activity/_pager.html" %}
+  {% else %}
+  <p class="empty">No sign-in records match these filters.</p>
+  {% endif %}
+</section>
+{% endblock %}

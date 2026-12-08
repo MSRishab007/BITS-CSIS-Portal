@@ -1,0 +1,10 @@
+<div class="page-head">
+  <div><div class="eyebrow">Manage · Admins only</div><h1>Activity</h1>
+    <p>Who changed what, who signed in, and which emails the portal sent. Sign-in and email records are kept for {{ keep_days|default:"730" }} days; record changes are kept for good.</p></div>
+</div>
+<nav class="tabs">
+  <a href="{% url 'activity:changes' %}" class="tab {% if tab == 'changes' %}active{% endif %}">Changes</a>
+  <a href="{% url 'activity:signins' %}" class="tab {% if tab == 'signins' %}active{% endif %}">Sign-ins</a>
+  <a href="{% url 'activity:sessions' %}" class="tab {% if tab == 'sessions' %}active{% endif %}">Signed in now</a>
+  <a href="{% url 'activity:emails' %}" class="tab {% if tab == 'emails' %}active{% endif %}">Emails</a>
+</nav>

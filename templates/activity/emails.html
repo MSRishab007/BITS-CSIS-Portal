@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Activity · Emails{% endblock %}
+{% block content %}
+{% include "activity/_head.html" %}
+{% if not email_on %}<div class="alert alert-info">Email isn't set up on this server yet (EMAIL_HOST in .env), so nothing is being sent. See DEPLOYMENT.md, part D.</div>
+{% elif waiting %}<div class="alert alert-info">{{ waiting }} email{{ waiting|pluralize }} waiting to be sent or retried. The server tries again every 5 minutes.</div>{% endif %}
+<section class="card">
+  <form method="get" class="filters activity-filters">
+    <div class="field"><label for="f-state">State</label><select id="f-state" name="state" onchange="this.form.requestSubmit()">
+      <option value="">All</option>{% for k, l in states %}<option value="{{ k }}" {% if state == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    {% include "activity/_period.html" %}
+  </form>
+</section>
+<section class="card">
+  {% if page.object_list %}
+  <div class="table-wrap" style="margin-top:-22px">
+    <table class="table">
+      <thead><tr><th>When</th><th>Subject</th><th>To</th><th>State</th><th class="right"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for m in page.object_list %}
+        <tr>
+          <td class="nowrap small">{{ m.created_at|date:"j M Y" }}<div class="muted">{{ m.created_at|date:"H:i" }}</div></td>
+          <td>{{ m.subject }}</td>
+          <td class="small">{{ m.to }}</td>
+          <td><span class="badge {% if m.state == 'SENT' %}badge-ok{% elif m.state == 'FAILED' %}badge-error{% elif m.state == 'PENDING' %}badge-warn{% endif %}">{{ m.get_state_display }}</span>
+            {% if m.state == 'SENT' and m.sent_at %}<div class="small muted">{{ m.sent_at|date:"H:i" }}</div>{% endif %}
+            {% if m.last_error and m.state != 'SENT' %}<div class="small muted" title="{{ m.last_error }}">{{ m.last_error|truncatechars:70 }}</div>{% endif %}</td>
+          <td class="right">{% if m.state == 'FAILED' or m.state == 'SKIPPED' %}{% if email_on and m.body_text and m.kind != 'backup' %}
+            <form method="post" action="{% url 'activity:email_retry' m.pk %}">{% csrf_token %}<button class="btn btn-sm" type="submit">{% include "partials/icon.html" with name="undo" %} Send again</button></form>{% endif %}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "activity/_pager.html" %}
+  {% else %}
+  <p class="empty">No emails yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% autoescape off %}Dear {{ person.full_name }},
+
+{% if by_other %}{{ actor.full_name }} recorded{% else %}You recorded{% endif %} {{ count }} item{{ count|pluralize }} in the {{ PORTAL_NAME }}{% if how == "bulk" %} (bulk upload){% endif %}:
+
+{% include "email/_item_groups.txt" %}If anything here is wrong, open the record and correct it.
+
+- {{ PORTAL_NAME }}, {{ DEPARTMENT_SHORT }}
+{{ portal_url }}
+
+This is an automatic email; replies are not read.
+{% endautoescape %}

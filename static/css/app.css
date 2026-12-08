@@ -1963,3 +1963,10 @@ mark.hl { background: color-mix(in srgb, var(--bits-yellow) 38%, transparent); c
 .gis-slot iframe { color-scheme: normal; }
 .gis-loading { font-size: .8rem; color: var(--muted); }
 .gis-error { margin-top: 12px; }
+
+/* Activity page */
+.activity-filters { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; }
+.activity-filters .field { flex: 1 1 150px; margin: 0; }
+.activity-filters .actions { flex: 0 0 auto; margin-left: auto; }
+.pager { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
+.nowrap { white-space: nowrap; }

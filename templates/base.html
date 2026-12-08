@@ -67,6 +67,10 @@
           {% include "partials/icon.html" with name="users" %}<span class="nav-label">People</span></a>
         <a class="nav-link {% if path|slice:':14' == '/manage/lists/' or path|slice:':14' == '/manage/types/' %}active{% endif %}" href="{% url 'administration:lookups_home' %}">
           {% include "partials/icon.html" with name="settings" %}<span class="nav-label">Lists &amp; fields</span></a>
+        {% if user.is_portal_admin %}
+        <a class="nav-link {% if path|slice:':17' == '/manage/activity/' %}active{% endif %}" href="{% url 'activity:changes' %}">
+          {% include "partials/icon.html" with name="clock" %}<span class="nav-label">Activity</span></a>
+        {% endif %}
       {% endif %}
       {% if user.is_staff %}
         <a class="nav-link" href="{% url 'admin:index' %}" hx-boost="false">{% include "partials/icon.html" with name="box" %}<span class="nav-label">Technical admin</span></a>

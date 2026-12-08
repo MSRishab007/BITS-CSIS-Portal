@@ -19,6 +19,7 @@ urlpatterns = [
     path("u/<slug:token>/", unit_views.unit_public, name="unit_public"),
     path("scan/", unit_views.scan, name="scan"),
     path("scan/lookup/", unit_views.scan_lookup, name="scan_lookup"),
+    path("manage/activity/", include("apps.activity.urls")),
     path("manage/", include("apps.administration.urls")),
     path("analytics/", include("apps.analytics.urls")),
     path("", include("apps.core.urls")),

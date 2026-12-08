@@ -415,6 +415,22 @@ To see what a future day would send: `$PY manage.py send_warranty_reminders --dr
 
 ---
 
+### D4. Emails when items are added
+
+When someone adds items (a new record, **Add items**, new rows while editing, or a bulk
+upload), the portal emails:
+
+- **the owner** (and whoever added them, if someone else) a list of the items with links;
+- **HoDs and Admins** one notice for the whole addition, unless they already got the owner's
+  email. Set `ITEM_ADDED_NOTIFY_TO=office@…,…` to send the notice to other addresses instead.
+
+These go out in the background a moment after saving. If Gmail is unreachable, the server
+retries every 5 minutes for 48 hours. Every email, sent or not, is listed on
+**Manage → Activity → Emails**, where an Admin can also **Send again**. Turn them off with
+`ITEM_ADDED_EMAILS=False`.
+
+---
+
 ## Part E: Running it
 
 ### Settings in `.env`
@@ -435,6 +451,8 @@ After any change: `sudo systemctl restart asset-portal`.
 | `BACKUP_KEEP_DAYS` | nightly backups kept (14) |
 | `BACKUP_EMAIL_TO`, `BACKUP_EMAIL_MAX_MB` | weekly email backup recipients (empty = off); attachment limit (18) |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | shown in the sidebar, page titles and emails |
+| `ITEM_ADDED_EMAILS`, `ITEM_ADDED_NOTIFY_TO` | emails when items are added (D4): on/off; who gets the notice (empty = HoDs + Admins) |
+| `ACTIVITY_KEEP_DAYS` | sign-in and email records on the Activity page are kept this many days (730) |
 | `GOOGLE_*` | part C |
 | `EMAIL_*`, `DEFAULT_FROM_EMAIL`, `WARRANTY_*` | part D |
 

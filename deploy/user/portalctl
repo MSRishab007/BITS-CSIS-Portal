@@ -87,6 +87,7 @@ case "${1:-status}" in
   backup) manage portal_backup >> "$LOG/jobs.log" 2>&1 ;;
   reminders) manage send_warranty_reminders >> "$LOG/jobs.log" 2>&1 ;;
   email-backup) manage email_backup >> "$LOG/jobs.log" 2>&1 ;;
+  pending-emails) manage send_pending_emails >> "$LOG/jobs.log" 2>&1 ;;
   update)
     set -e
     echo "==> Backup"; manage portal_backup

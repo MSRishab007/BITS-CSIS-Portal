@@ -249,6 +249,7 @@ def portal_user(email):
 
 
 def sign_in(request, user):
+    request.signin_method = "google"   # recorded on the Activity page
     login(request, user, backend="apps.accounts.backends.EmailOrUsernameBackend")
     request.session["signed_in_with"] = "google"
     log.info("Google sign-in: %s", user.email)

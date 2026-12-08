@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Activity · Signed in now{% endblock %}
+{% block content %}
+{% include "activity/_head.html" %}
+<section class="card">
+  <p class="muted small" style="margin-top:0">Everyone with an open sign-in, one row per browser or device. A sign-in lasts at most 8 hours. <strong>Sign out</strong> ends that session at once (use it for a shared or lost computer); the person can sign in again.</p>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Person</th><th>Signed in</th><th>How</th><th>IP address</th><th>Device</th><th>Ends</th><th class="right"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.user.full_name }}{% if r.key == mine %} <span class="badge">you, here</span>{% endif %}<div class="small muted">{{ r.user.email }}</div></td>
+          <td class="nowrap small">{% if r.since %}{{ r.since|date:"j M, H:i" }}<div class="muted">{{ r.since|timesince }} ago</div>{% else %}<span class="muted">before this version</span>{% endif %}</td>
+          <td class="small">{% if r.method == 'google' %}Google{% elif r.method == 'password' %}Password{% else %}—{% endif %}</td>
+          <td class="mono small">{{ r.ip|default:"—" }}</td>
+          <td class="small">{{ r.device|default:"—" }}</td>
+          <td class="nowrap small">{{ r.expires|date:"j M, H:i" }}</td>
+          <td class="right">{% if r.key != mine %}
+            <form method="post" action="{% url 'activity:session_end' r.key %}" onsubmit="return confirm('Sign {{ r.user.full_name|escapejs }} out on this device?')">{% csrf_token %}
+              <button class="btn btn-sm" type="submit">{% include "partials/icon.html" with name="power" %} Sign out</button></form>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Nobody is signed in.</p>
+  {% endif %}
+</section>
+{% endblock %}

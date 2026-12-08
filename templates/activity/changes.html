@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Activity · Changes{% endblock %}
+{% block content %}
+{% include "activity/_head.html" %}
+<section class="card">
+  <form method="get" class="filters activity-filters">
+    {% include "activity/_person.html" %}
+    <div class="field"><label for="f-kind">What</label><select id="f-kind" name="kind" onchange="this.form.requestSubmit()">
+      <option value="">Everything</option>{% for k, l in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="f-action">Action</label><select id="f-action" name="action" onchange="this.form.requestSubmit()">
+      <option value="">Any</option><option value="+" {% if action == '+' %}selected{% endif %}>Added</option>
+      <option value="~" {% if action == '~' %}selected{% endif %}>Edited</option><option value="-" {% if action == '-' %}selected{% endif %}>Removed</option></select></div>
+    {% include "activity/_period.html" %}
+    <div class="actions"><a class="btn" hx-boost="false" href="?{{ qs_csv }}{% if qs_csv %}&amp;{% endif %}format=csv">{% include "partials/icon.html" with name="download" %} CSV</a></div>
+  </form>
+</section>
+<section class="card">
+  {% if rows %}
+  <div class="table-wrap" style="margin-top:-22px">
+    <table class="table">
+      <thead><tr><th>When</th><th>Who</th><th>Action</th><th>What</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="nowrap small">{{ r.when|date:"j M Y" }}<div class="muted">{{ r.when|date:"H:i" }}</div></td>
+          <td>{% if r.who %}{{ r.who.full_name }}{% else %}<span class="muted">System / import</span>{% endif %}</td>
+          <td><span class="badge {% if r.action == '+' %}badge-ok{% elif r.action == '-' %}badge-error{% endif %}">{{ r.action_label }}</span></td>
+          <td><div class="small muted">{{ r.type }}</div>{% if r.url %}<a href="{{ r.url }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+          <td class="small">{% if r.fields %}{{ r.fields|join:", " }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pager">
+    {% if paged %}<a class="btn" href="?{{ qs_page }}">Newest</a>{% endif %}
+    {% if next_before %}<a class="btn" href="?{{ qs_page }}{% if qs_page %}&amp;{% endif %}before={{ next_before|urlencode }}">Older {% include "partials/icon.html" with name="arrow-right" %}</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="empty">No changes match these filters.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -42,6 +42,9 @@ env = environ.Env(
     WARRANTY_REMINDER_DAYS=(list, [60, 30, 7]),
     WARRANTY_DIGEST_TO=(list, []),
     BACKUP_EMAIL_TO=(list, []),
+    ITEM_ADDED_EMAILS=(bool, True),
+    ITEM_ADDED_NOTIFY_TO=(list, []),
+    ACTIVITY_KEEP_DAYS=(int, 730),
     BACKUP_EMAIL_MAX_MB=(int, 18),
 )
 environ.Env.read_env(BASE_DIR / ".env")
@@ -104,6 +107,7 @@ INSTALLED_APPS = [
     "apps.purchases",
     "apps.administration",
     "apps.analytics",
+    "apps.activity",
 ]
 
 MIDDLEWARE = [
@@ -242,6 +246,16 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 WARRANTY_REMINDER_DAYS = sorted({int(d) for d in env("WARRANTY_REMINDER_DAYS") if str(d).strip()}, reverse=True)
 # Who gets the department summary; empty = every active HoD.
 WARRANTY_DIGEST_TO = [e.strip().lower() for e in env("WARRANTY_DIGEST_TO") if e.strip()]
+
+# Email when items are added (apps/activity/notifications.py): to the owner
+# (and whoever added them), and one notice to HoDs + Admins, or to
+# ITEM_ADDED_NOTIFY_TO if set. Sent in the background through the outbox.
+ITEM_ADDED_EMAILS = env("ITEM_ADDED_EMAILS")
+ITEM_ADDED_NOTIFY_TO = [e.strip() for e in env("ITEM_ADDED_NOTIFY_TO") if e.strip()]
+EMAIL_SEND_IN_BACKGROUND = "test" not in sys.argv     # tests send in the request
+EMAIL_RETRY_HOURS = 48
+# Sign-in records and sent-email records older than this are removed.
+ACTIVITY_KEEP_DAYS = env("ACTIVITY_KEEP_DAYS")
 
 # Weekly email backup (manage.py email_backup): Excel of all records plus a
 # restorable database copy without passwords. Off while BACKUP_EMAIL_TO is empty.

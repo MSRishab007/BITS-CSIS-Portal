@@ -29,6 +29,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role
+from apps.activity.outbox import record_sent
 from apps.core.links import absolute_url
 from apps.purchases.models import Asset, PurchaseItem, WarrantyReminder
 
@@ -144,5 +145,7 @@ class Command(BaseCommand):
             msg.send()
         except Exception as exc:   # one bad address mustn't stop the rest; not recorded, so retried tomorrow
             self.stderr.write(f"Could not email {', '.join(to)}: {exc}")
+            record_sent(template, subject, to, False, exc, text)
             return False
+        record_sent(template, subject, to, True, text=text)
         return True

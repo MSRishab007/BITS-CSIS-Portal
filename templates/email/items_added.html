@@ -1,0 +1,7 @@
+{% extends "email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 12px;">Dear {{ person.full_name }},</p>
+<p style="margin:0;">{% if by_other %}<strong>{{ actor.full_name }}</strong> recorded{% else %}You recorded{% endif %} {{ count }} item{{ count|pluralize }}{% if how == "bulk" %} by bulk upload{% endif %}:</p>
+{% include "email/_item_groups.html" %}
+<p style="margin:14px 0 0;color:#6b7385;font-size:14px;">If anything here is wrong, open the record and correct it.</p>
+{% endblock %}

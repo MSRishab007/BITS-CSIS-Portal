@@ -7,6 +7,7 @@
 #   EMAIL_BACKUP_AT    email backup (Excel + database copy)           07:30
 #   EMAIL_BACKUP_DAY   which days: daily, or 1-7 (1 = Monday), or a   1
 #                      list like 1,4
+# Every 5 minutes it also retries emails that couldn't be sent at once.
 # A job missed while the container was stopped is not caught up; the next
 # run covers it (reminders never send twice).
 ENV_FILE="${ENV_FILE:-/app/.env}"
@@ -49,6 +50,8 @@ while true; do
     [ "$now" = "$BACKUP_AT" ] && run portal_backup
     [ "$now" = "$REMINDERS_AT" ] && run send_warranty_reminders
     [ "$now" = "$EMAIL_BACKUP_AT" ] && email_backup_today && run email_backup
+    # every 5 minutes: emails that couldn't be sent straight away (quiet when idle)
+    case "$now" in *0|*5) python manage.py send_pending_emails ;; esac
   fi
   sleep 20
 done

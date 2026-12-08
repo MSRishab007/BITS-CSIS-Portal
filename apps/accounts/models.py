@@ -141,7 +141,18 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.deactivated_at = timezone.now()
         elif self.is_active and self.deactivated_at is not None:
             self.deactivated_at = None
-        super().save(*args, **kwargs)
+        # Signing in only updates last_login (Django's update_last_login); that's on
+        # the Activity page's Sign-ins tab, so don't add an empty "edited" entry to
+        # the person's change history each time.
+        fields = kwargs.get("update_fields")
+        quiet = fields is not None and set(fields) <= {"last_login"}
+        if quiet:
+            self.skip_history_when_saving = True
+        try:
+            super().save(*args, **kwargs)
+        finally:
+            if quiet:
+                del self.skip_history_when_saving
 
     def clean(self):
         super().clean()

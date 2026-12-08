@@ -1,0 +1,16 @@
+# /etc/systemd/system/asset-portal-outbox.service
+# Sends emails that couldn't go out at once (item acknowledgements) and
+# removes old activity records.
+[Unit]
+Description=CSIS Asset Inventory email outbox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=portal
+Group=portal
+WorkingDirectory=/srv/asset-portal/app
+EnvironmentFile=/srv/asset-portal/app/.env
+ExecStart=/srv/asset-portal/venv/bin/python manage.py send_pending_emails
+Nice=10

@@ -1,0 +1,4 @@
+<div class="field"><label for="f-person">Person</label><select id="f-person" name="person" onchange="this.form.requestSubmit()">
+  <option value="">Everyone</option>
+  {% for p in people %}<option value="{{ p.pk }}" {% if f.person == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.full_name }}</option>{% endfor %}
+</select></div>

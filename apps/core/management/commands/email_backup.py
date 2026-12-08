@@ -37,6 +37,7 @@ from django.db import connection
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.activity.outbox import record_sent
 from apps.purchases import exports
 from apps.purchases.filters import PurchaseFilter
 from apps.purchases.models import Asset, Purchase, PurchaseItem
@@ -133,7 +134,9 @@ class Command(BaseCommand):
         try:
             msg.send()
         except Exception as exc:
+            record_sent("backup", msg.subject, recipients, False, exc)
             raise CommandError(f"Could not send the backup email: {exc}") from exc
+        record_sent("backup", msg.subject, recipients, True, text=f"Attached: {sizes}")
         self.stdout.write(self.style.SUCCESS(f"Backup emailed to {', '.join(recipients)}: {sizes}"))
 
     def body(self, today, attachments, notes):

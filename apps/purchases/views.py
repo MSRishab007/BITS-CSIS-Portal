@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods
 
+from apps.activity.notifications import notify_items_added
 from apps.catalog.models import Category, CustomField, FundingSource, Vendor, Venue, normalize_vendor_name
 from apps.core.templatetags.portal_tags import inr
 
@@ -136,6 +137,7 @@ def purchase_create(request):
     if request.method == "POST":
         saved = _save_purchase(request, form, formset)
         if saved:
+            notify_items_added(list(saved.items.all()), request.user, request)
             n = saved.items.count()
             note = " New vendor added." if getattr(form, "vendor_created", False) else ""
             what = "Existing asset record" if saved.is_existing else f"Invoice {saved.invoice_number}"
@@ -157,6 +159,7 @@ def purchase_add_items(request, pk):
         with transaction.atomic():
             if formset.is_valid():
                 created = formset.save()
+                notify_items_added(created, request.user, request)
                 n = len(created)
                 messages.success(request, f"Added {n} item{'s' * (n != 1)} to {purchase.reference}.")
                 return redirect("purchases:detail", pk=purchase.pk)
@@ -174,6 +177,7 @@ def purchase_edit(request, pk):
     formset = ItemFormSet(request.POST or None, instance=purchase, prefix="items")
     if request.method == "POST":
         if _save_purchase(request, form, formset):
+            notify_items_added(list(formset.new_objects), request.user, request)   # rows added while editing
             messages.success(request, f"{purchase.reference} updated.")
             return redirect("purchases:detail", pk=purchase.pk)
     return render(request, "purchases/form.html", {
@@ -492,6 +496,9 @@ def bulk_confirm(request):
     if not result.committed:
         return render(request, "purchases/bulk_upload.html",
                       {"result": result, "filename": name, "max_rows": bulk.MAX_ROWS, "steps": BULK_STEPS})
+    new_items = PurchaseItem.objects.filter(pk__in=[it["id"] for inv in result.invoices
+                                                     for it in inv["items"] if it.get("id")])
+    notify_items_added(list(new_items), request.user, request, how="bulk")
     n, m = len(result.invoices), result.item_count
     extra = f" {len(result.new_vendors)} new vendor(s) added." if result.new_vendors else ""
     extra += f" {len(result.new_venues)} new venue(s) added." if result.new_venues else ""

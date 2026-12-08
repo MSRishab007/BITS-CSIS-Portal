@@ -829,7 +829,8 @@ def run_import(headers: list[str], data: list[tuple[int, list]], user, commit: b
                     _save_units(item, units, row_err)
                 else:
                     _check_units(units, row_err)
-                summary["items"].append({"row": row_no, "name": item.item_name, "quantity": item.quantity,
+                summary["items"].append({"row": row_no, "id": item.pk if (ok and item_ok) else None,
+                                         "name": item.item_name, "quantity": item.quantity,
                                          "amount": item.amount,
                                          "category": item.category.name if item.category_id else "",
                                          "type": item.item_type.name if item.item_type_id else "",

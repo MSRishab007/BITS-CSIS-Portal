@@ -1,0 +1,6 @@
+{% load portal_tags %}
+{% for g in groups %}{{ g.purchase.reference }}{% if g.purchase.vendor %} · {{ g.purchase.vendor }}{% endif %}{% if show_owner %} · {{ g.purchase.owner.full_name }}{% endif %}
+{% for it in g.items %}  - {{ it.item_name }} × {{ it.quantity }}{% if it.category %} ({{ it.category.name }}{% if it.item_type %} › {{ it.item_type.name }}{% endif %}){% endif %}{% if it.amount %} · ₹{{ it.amount|inr }}{% endif %}{% if it.warranty_end_date %} · warranty to {{ it.warranty_end_date|date:"j M Y" }}{% endif %}
+{% endfor %}  {{ g.url }}
+
+{% endfor %}

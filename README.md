@@ -391,6 +391,8 @@ Settings are read from environment variables or a `.env` file (see
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` | SMTP for reminders; off while `EMAIL_HOST` is empty | empty, `587`, TLS |
 | `WARRANTY_REMINDER_DAYS`, `WARRANTY_DIGEST_TO` | Reminder stages; summary recipients | `60,30,7`; every active HoD |
 | `BACKUP_EMAIL_TO`, `BACKUP_EMAIL_MAX_MB` | Weekly email backup (Excel + database without passwords); off while empty | empty, `18` |
+| `ITEM_ADDED_EMAILS`, `ITEM_ADDED_NOTIFY_TO` | Email the owner, HoDs and Admins when items are added | `True`; HoDs + Admins |
+| `ACTIVITY_KEEP_DAYS` | Days of sign-in and email records kept for the Activity page | `730` |
 | `PUBLIC_UNIT_PAGES` | Whether scanning a label shows its basic card without sign-in | `True` |
 | `DEMO_MODE`, `DEMO_PASSWORD` | Demonstration banner and sign-in helpers; **never enable in production** | off |
 | `DEPARTMENT_NAME`, `DEPARTMENT_SHORT` | Names shown in the interface | the CSIS department |

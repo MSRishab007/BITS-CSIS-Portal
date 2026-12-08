@@ -115,7 +115,7 @@ class ExistingAssetTests(UnitTestBase):
         self.client.force_login(self.f1)
         data = self.form_data(kind="EXISTING", invoice_number="", vendor_name="", purchase_date="", bill_amount="")
         r = self.client.post(reverse("purchases:create"), data)
-        self.assertEqual(r.status_code, 302, r.context and r.context["form"].errors)
+        self.assertEqual(r.status_code, 302, r.context and "form" in r.context and r.context["form"].errors)
         p = Purchase.objects.get()
         self.assertTrue(p.is_existing)
         self.assertIsNone(p.vendor)

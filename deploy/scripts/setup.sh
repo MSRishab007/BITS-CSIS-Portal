@@ -113,7 +113,7 @@ sudo -u portal "$BASE/venv/bin/python" manage.py check --deploy || true
 echo "==> Services"
 cp deploy/systemd/*.service deploy/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now asset-portal asset-portal-backup.timer asset-portal-reminders.timer asset-portal-email-backup.timer
+systemctl enable --now asset-portal asset-portal-backup.timer asset-portal-reminders.timer asset-portal-email-backup.timer asset-portal-outbox.timer
 
 echo "==> Nginx"
 if [[ -n "$PREFIX" ]]; then

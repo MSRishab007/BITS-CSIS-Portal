@@ -1,0 +1,6 @@
+{% extends "email/_base.html" %}
+{% block body %}
+<p style="margin:0 0 4px;font-size:17px;font-weight:600;">New item{{ count|pluralize }} recorded</p>
+<p style="margin:0;color:#6b7385;"><strong style="color:#1d2433;">{{ actor.full_name|default:"Someone" }}</strong> added {{ count }} item{{ count|pluralize }}{% if how == "bulk" %} by bulk upload{% endif %}{% if owners|length > 1 or owners.0 != actor.full_name %} for {{ owners|join:", " }}{% endif %}.</p>
+{% include "email/_item_groups.html" %}
+{% endblock %}

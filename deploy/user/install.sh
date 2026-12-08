@@ -143,6 +143,7 @@ BLOCK="# >>> asset-portal (managed by deploy/user/install.sh) >>>
 30 2 * * * $CTL backup
 0 9 * * * $CTL reminders
 30 7 * * 1 $CTL email-backup
+*/5 * * * * $CTL pending-emails
 # <<< asset-portal <<<"
 OLD="$(crontab -l 2>/dev/null || true)"
 if printf '%s\n%s\n' "$(printf '%s\n' "$OLD" | sed '/# >>> asset-portal/,/# <<< asset-portal/d')" "$BLOCK" | crontab - 2>/dev/null; then

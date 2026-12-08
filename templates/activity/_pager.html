@@ -1,0 +1,7 @@
+{% if page.paginator.num_pages > 1 %}
+<div class="pager">
+  {% if page.has_previous %}<a class="btn" href="?{{ qs_page }}{% if qs_page %}&amp;{% endif %}page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  <span class="small muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn" href="?{{ qs_page }}{% if qs_page %}&amp;{% endif %}page={{ page.next_page_number }}">Older {% include "partials/icon.html" with name="arrow-right" %}</a>{% endif %}
+</div>
+{% endif %}

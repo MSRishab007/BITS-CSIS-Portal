@@ -790,6 +790,7 @@ podmanctl manage createsuperuser
 | `podmanctl backup` | full backup now (into `data/backups/`) |
 | `podmanctl manage <command>` | any admin command, e.g. `changepassword you@pilani.bits-pilani.ac.in`, `axes_reset_username …`, `sendtestemail …`, `send_warranty_reminders --dry-run` |
 | `podmanctl stop` / `start` | stop or start (it starts again at the next reboot) |
+| Email backup every day instead of Mondays | in `app/.env`: `BACKUP_EMAIL_TO=…`, `EMAIL_BACKUP_DAY=daily` (or `1,4` = Mon and Thu), `EMAIL_BACKUP_AT=07:30`; then `podmanctl restart` |
 | `systemctl --user status csis-inventory` | the service as systemd sees it |
 
 **Restore:** run `podmanctl stop`, then
@@ -867,7 +868,7 @@ sudo docker compose exec web python manage.py createsuperuser
 | Restore | `sudo docker compose stop` then `sudo docker compose run --rm web python manage.py portal_restore /data/backups/<file>.tar.gz --yes` then `sudo docker compose up -d` |
 
 Scheduled times are Indian time and can be changed in `.env` (`BACKUP_AT`, `REMINDERS_AT`,
-`EMAIL_BACKUP_DAY`, `EMAIL_BACKUP_AT`). A job missed while the containers were stopped runs
+`EMAIL_BACKUP_DAY`: `daily`, a day 1–7 or a list like `1,4`, and `EMAIL_BACKUP_AT`). A job missed while the containers were stopped runs
 at its next time. For off-server copies, copy `data/backups/` (rclone or the SSH copy work the
 same way; use the host path `/srv/asset-portal-docker/data/backups`).
 

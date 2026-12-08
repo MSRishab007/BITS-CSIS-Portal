@@ -1,4 +1,6 @@
-"""Email a weekly copy of the portal's records (the asset-portal-email-backup timer runs it).
+"""Email a copy of the portal's records: weekly by default, or daily
+(EMAIL_BACKUP_DAY in .env for the containers' scheduler; the
+asset-portal-email-backup timer on a systemd install).
 
     python manage.py email_backup              # send to BACKUP_EMAIL_TO
     python manage.py email_backup --to a@x.in  # send somewhere else (e.g. to test)
@@ -71,7 +73,7 @@ def scrubbed_database_copy(dest: Path) -> None:
 
 
 class Command(BaseCommand):
-    help = "Email a weekly copy of all records (Excel + restorable database without passwords)."
+    help = "Email a copy of all records (Excel + restorable database without passwords)."
 
     def add_arguments(self, parser):
         parser.add_argument("--to", nargs="+", help="Send to these addresses instead of BACKUP_EMAIL_TO.")
@@ -80,7 +82,7 @@ class Command(BaseCommand):
     def handle(self, *args, to=None, dry_run=False, **opts):
         recipients = to or settings.BACKUP_EMAIL_TO
         if not recipients:
-            self.stdout.write("BACKUP_EMAIL_TO is empty: the weekly email backup is off.")
+            self.stdout.write("BACKUP_EMAIL_TO is empty: the email backup is off.")
             return
         if settings.EMAIL_BACKEND.endswith("console.EmailBackend") and not dry_run:
             self.stdout.write("Email isn't set up (EMAIL_HOST in .env is empty), so nothing was sent.")
@@ -92,7 +94,7 @@ class Command(BaseCommand):
 
         # 1. Excel of every item (as an Admin would export it with no filters).
         everyone = SimpleNamespace(is_authenticated=True, can_view_all_records=True,
-                                   full_name="Weekly email backup", email="", pk=None)
+                                   full_name="Email backup", email="", pk=None)
         xlsx = exports.build_items_xlsx(PurchaseFilter(q="", period="all"), everyone)
         attachments.append((f"{short}-assets-{today}.xlsx", xlsx, XLSX))
 
@@ -124,7 +126,7 @@ class Command(BaseCommand):
             self.stdout.write(body)
             return
 
-        msg = EmailMessage(f"[{settings.DEPARTMENT_SHORT} Assets] Weekly data backup, {today:%d %b %Y}",
+        msg = EmailMessage(f"[{settings.DEPARTMENT_SHORT} Assets] Data backup, {today:%d %b %Y}",
                            body, settings.DEFAULT_FROM_EMAIL, recipients)
         for name, content, mime in attachments:
             msg.attach(name, content, mime)
@@ -141,7 +143,7 @@ class Command(BaseCommand):
         latest_line = (f"{latest[-1].name} ({latest[-1].stat().st_size / 1048576:.1f} MB)"
                        if latest else "none found: check the backup timer")
         lines = [
-            f"Weekly copy of the {settings.PORTAL_NAME} records, {today:%d %B %Y}.",
+            f"Copy of the {settings.PORTAL_NAME} records, {today:%d %B %Y}.",
             "",
             f"  Invoices / records : {Purchase.objects.count()}",
             f"  Items              : {PurchaseItem.objects.count()}",

@@ -139,3 +139,98 @@ class AbsoluteUrlTests(TestCase):
         self.assertEqual(absolute_url("/assets/u/AB12/"), "https://csisdata.bits-pilani.ac.in/assets/u/AB12/")
         self.assertEqual(absolute_url("/assets/accounts/google/callback/"),
                          "https://csisdata.bits-pilani.ac.in/assets/accounts/google/callback/")
+
+
+@override_settings(ALLOWED_EMAIL_DOMAINS=[DOMAIN], GOOGLE_CLIENT_ID=CLIENT, GOOGLE_CLIENT_SECRET="",
+                   GOOGLE_HOSTED_DOMAINS=[], GOOGLE_REQUIRE_WORKSPACE=True)
+class GoogleButtonTests(TestCase):
+    """Client ID only: Google's own button posts a signed ID token (csisdata setup)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(f"ravi.kumar@{DOMAIN}", "Correct-horse-42", full_name="Ravi Kumar")
+
+    def page(self, url=None):
+        r = self.client.get(url or reverse("accounts:login"))
+        self.nonce = self.client.session[google.BUTTON_KEY]["nonce"]
+        return r
+
+    def claims(self, **kw):
+        base = {"iss": "https://accounts.google.com", "aud": CLIENT, "exp": int(time.time()) + 300,
+                "email": f"ravi.kumar@{DOMAIN}", "email_verified": True, "hd": DOMAIN, "nonce": self.nonce}
+        base.update(kw)
+        return {k: v for k, v in base.items() if v is not None}
+
+    def post(self, claims, next_url=None, client=None):
+        with mock.patch.object(google, "verify_button_token", return_value=claims) as v:
+            r = (client or self.client).post(reverse("accounts:google_token"),
+                                             data=json.dumps({"credential": "tok", "next": next_url}),
+                                             content_type="application/json")
+        return r, v
+
+    def test_page_has_googles_button_and_popup_headers(self):
+        r = self.page()
+        html = r.content.decode()
+        self.assertIn("accounts.google.com/gsi/client", html)
+        self.assertIn(CLIENT, html)
+        self.assertNotIn("coming soon", html)
+        self.assertEqual(r["Cross-Origin-Opener-Policy"], "same-origin-allow-popups")
+        self.assertEqual(r["Referrer-Policy"], "strict-origin-when-cross-origin")
+
+    def test_signs_in_existing_user(self):
+        self.page()
+        r, v = self.post(self.claims(), next_url="/purchases/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["redirect"], "/purchases/")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+        v.assert_called_once_with("tok")
+
+    def test_unknown_person_refused_with_message_and_new_nonce(self):
+        self.page()
+        r, _ = self.post(self.claims(email=f"stranger@{DOMAIN}"))
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("no portal account", r.json()["error"])
+        self.assertTrue(r.json()["nonce"])
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_nonce_must_match_and_is_single_use(self):
+        self.page()
+        r, _ = self.post(self.claims(nonce="other"))
+        self.assertEqual(r.status_code, 400)
+        old = self.nonce
+        self.nonce = old
+        r, _ = self.post(self.claims())          # the old nonce was used up
+        self.assertEqual(r.status_code, 400)
+
+    def test_personal_account_and_other_domain_refused(self):
+        self.page()
+        self.assertEqual(self.post(self.claims(hd=None))[0].status_code, 400)
+        self.page()
+        self.assertEqual(self.post(self.claims(email="ravi@gmail.com", hd=None))[0].status_code, 400)
+
+    def test_bad_token_refused(self):
+        self.page()
+        with mock.patch.object(google, "verify_button_token", side_effect=google.GoogleSignInError("bad")):
+            r = self.client.post(reverse("accounts:google_token"), data='{"credential": "x"}',
+                                 content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_needs_csrf_token(self):
+        from django.test import Client
+        c = Client(enforce_csrf_checks=True)
+        c.get(reverse("accounts:login"))
+        r, _ = self.post({}, client=c)
+        self.assertEqual(r.status_code, 403)
+
+    def test_next_cannot_leave_the_site(self):
+        self.page()
+        r, _ = self.post(self.claims(), next_url="https://evil.example/")
+        self.assertEqual(r.json()["redirect"], reverse("core:home"))
+
+    def test_redirect_flow_urls_are_off(self):
+        self.assertEqual(self.client.get(reverse("accounts:google")).status_code, 404)
+
+    def test_real_verifier_rejects_garbage(self):
+        """The real google-auth check, without network: a malformed token fails cleanly."""
+        with self.assertRaises(google.GoogleSignInError):
+            google.verify_button_token("not-a-jwt")

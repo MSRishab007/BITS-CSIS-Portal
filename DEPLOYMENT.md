@@ -278,79 +278,58 @@ keep a copy somewhere safe (e.g. the department's password manager).
 
 ## Part C: Sign in with Google
 
-People click **Continue with Google** on the sign-in page and pick their BITS account.
-The rules:
+People click Google's **Continue with Google** button on the sign-in page and pick their
+BITS account. The rules:
 
 - Only people **already added in People** can get in; Google sign-in never creates accounts,
   and their role still comes from the portal.
-- The Google account must be a **BITS Google Workspace account** at `pilani.bits-pilani.ac.in`.
+- The account must be a **BITS Google Workspace account** at `pilani.bits-pilani.ac.in`.
   A personal Gmail address is refused, and so is a personal Google account that was
   registered with a BITS address.
-- Deactivated people are refused.
-- Passwords keep working alongside Google.
+- Deactivated people are refused. Passwords keep working alongside Google.
+- The portal signs people in with its own session cookie (`inventory_sessionid`: httpOnly,
+  `Path=/inventory/`, no `Domain`), separate from any other site on csisdata.
 
-Until the two settings below are filled in, the button shows a *coming soon* note.
+**How it works:** Google's button (Google Identity Services) gives the page a signed ID token.
+The page posts it to `/inventory/accounts/google/token/`, which checks the token's
+signature, audience, expiry and one-time nonce with Google's `google-auth` library. Then
+the rules above apply. Only the **Client ID** is needed: no client secret, no redirect URI.
 
-### C1. Create the Google credentials (once)
+### C1. The Google client (IT)
 
-Ideally someone from IT with access to the BITS Google Cloud organisation does this, so the
-app can be marked **Internal**.
+A separate OAuth client for the portal, in Google Cloud → **Google Auth Platform → Clients**:
 
-1. Open **https://console.cloud.google.com/** while signed in with a BITS account.
-   Create a project (top bar → project picker → **New project**), e.g. `csis-asset-inventory`.
-   If an *Organisation* field appears, choose `bits-pilani.ac.in`.
-2. Go to **Google Auth Platform** (search for "Google Auth Platform", or
-   *APIs & Services → OAuth consent screen* in older consoles) → **Get started**:
-   - **App name:** `CSIS Asset Inventory`
-   - **User support email:** your BITS email
-   - **Audience:** **Internal** (only BITS accounts can use it, and Google doesn't need to review
-     the app). If *Internal* isn't offered, the project isn't inside the BITS organisation:
-     choose **External** and later **Publish app**. The portal still refuses non-BITS accounts.
-   - **Contact email:** your BITS email → **Create**
-3. **Data access** (or *Scopes*): nothing to add. The portal asks only for `openid`, `email`
-   and `profile`, which need no review.
-4. **Clients** → **Create client**:
-   - **Application type:** Web application
-   - **Name:** `Asset portal on csisdata`
-   - **Authorised JavaScript origins:** leave empty
-   - **Authorised redirect URIs** → **Add URI** → exactly:
+- **Application type:** Web application
+- **Authorised JavaScript origins:** `https://csisdata.bits-pilani.ac.in` (the site, no path)
+- **Authorised redirect URIs:** not needed for the button
+- Audience **Internal** (BITS accounts only) if the project is in the BITS organisation
 
-     ```
-     https://csisdata.bits-pilani.ac.in/assets/accounts/google/callback/
-     ```
+### C2. Settings
 
-     (`https`, `/assets`, and the slash at the end all matter.)
-   - **Create.** Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and the
-     **Client secret** (starts with `GOCSPX-`). Google shows the secret only once; if you lose it,
-     add a new secret to the same client.
-
-### C2. Put them in `.env`
-
-```bash
-sudo nano /srv/asset-portal/app/.env
-```
+In `.env`:
 
 ```ini
-GOOGLE_CLIENT_ID=1234567890-abc123.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxxxxxx
+GOOGLE_CLIENT_ID=85055524751-4m0juuig50epviilb6e0hmag0l8l3u1a.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=
 ```
 
-```bash
-sudo systemctl restart asset-portal
-```
+Then restart (`podmanctl restart`, `portalctl restart` or `sudo systemctl restart asset-portal`).
+The server must be able to reach `https://www.googleapis.com`, where Google's public keys are
+fetched to check tokens, and people's browsers must reach `https://accounts.google.com`.
 
 Optional settings (normally leave them out):
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `GOOGLE_REQUIRE_WORKSPACE` | `True` | refuse Google accounts that aren't managed by a Workspace (institute) |
-| `GOOGLE_HOSTED_DOMAINS` | empty | if set, the Workspace domain(s) allowed, e.g. `pilani.bits-pilani.ac.in`. Leave empty unless the institute's Workspace uses several domains |
+| `GOOGLE_HOSTED_DOMAINS` | empty | if set, the Workspace domain(s) allowed. Leave empty unless the institute's Workspace uses several domains |
+| `GOOGLE_CLIENT_SECRET` | empty | **only** to use the older redirect flow instead of Google's button. Then the client also needs the redirect URI `https://csisdata.bits-pilani.ac.in/inventory/accounts/google/callback/` |
 
 ### C3. Test
 
-Sign out, then click **Continue with Google** on the sign-in page and choose your BITS account.
-You should land on the dashboard. Errors are shown on the sign-in page; Google's own
-errors are in the [troubleshooting table](#troubleshooting).
+Open the sign-in page in a private window. Google's button appears under the password form.
+Click it, choose your BITS account, and you land on the dashboard. Errors are shown under the
+button; Google's own errors are in the [troubleshooting table](#troubleshooting).
 
 ---
 
@@ -597,10 +576,13 @@ it refreshes the Nginx snippet and keeps your `.env`.
 | Signed out straight after signing in | `SECURE_COOKIES=True` but the page was opened over `http://`: use `https://` |
 | Bills give **404** for everyone | Nginx can't read `data/media`: `id www-data` must list `portal`, then `sudo systemctl restart nginx` |
 | **413 Request Entity Too Large** | the file is over 55 MB (`client_max_body_size` in the snippet) |
-| Google: **Error 400: redirect_uri_mismatch** | the redirect URI in Google's console must be exactly `https://csisdata.bits-pilani.ac.in/assets/accounts/google/callback/` |
+| Google: **The given origin is not allowed for the given client ID** | `https://csisdata.bits-pilani.ac.in` is missing from the client's **Authorised JavaScript origins** (it can take a few minutes to apply) |
+| Google button missing: *Google sign-in couldn't load* | the browser can't reach `accounts.google.com` (network filter or ad blocker) |
+| *The portal couldn't reach Google just now* | the server can't reach `www.googleapis.com` to fetch Google's keys: ask IT to allow outbound HTTPS to it |
+| Google: **Error 400: redirect_uri_mismatch** | only with `GOOGLE_CLIENT_SECRET` set (redirect flow): add `https://csisdata.bits-pilani.ac.in/inventory/accounts/google/callback/` to the client |
 | Google: **Access blocked … can only be used within its organisation** | the account picked isn't a BITS account (the app is *Internal*) |
 | Google: *There is no portal account for …* | add the person in **People** with that exact email |
-| Google button says *coming soon* | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are empty, or the service wasn't restarted |
+| Google button says *coming soon* | `GOOGLE_CLIENT_ID` is empty, or the portal wasn't restarted |
 | `sendtestemail`: **Username and Password not accepted** | use an **app password**, not the mailbox password; check 2-Step Verification is on |
 | `sendtestemail` hangs or **Connection refused** | the server can't reach port 587 outside: ask IT to open it, or use their relay |
 | Reminders: *Email isn't set up* | `EMAIL_HOST` is empty in `.env` |

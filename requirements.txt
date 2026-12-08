@@ -10,3 +10,6 @@ openpyxl>=3.1,<4
 whitenoise>=6.7,<7
 # QR codes on printable unit labels.
 segno>=1.6,<2
+# Sign in with Google: checks the signature of Google's ID tokens.
+google-auth>=2.30,<3
+requests>=2.31,<3

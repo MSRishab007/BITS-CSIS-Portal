@@ -30,7 +30,7 @@
   </div>
   {% endif %}
 
-  {% if google_signin %}
+  {% if google_signin == "redirect" %}
   <div x-data="{ going: false }">
     <div class="divider-or"><span>or</span></div>
     <a class="btn btn-block btn-google" hx-boost="false" href="{% url 'accounts:google' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
@@ -39,8 +39,82 @@
       <span x-text="going ? 'Opening Google…' : 'Continue with Google'">Continue with Google</span>
     </a>
   </div>
+  {% elif google_signin == "button" %}
+  {# Google's own sign-in button (Google Identity Services). It hands the page a #}
+  {# signed ID token; the portal checks it (accounts/google.py, google_token).    #}
+  <div class="gis-wrap" id="gis-wrap">
+    <div class="divider-or"><span>or</span></div>
+    <div class="gis-slot" id="gis-button" aria-live="polite"><span class="gis-loading">Loading Google sign-in…</span></div>
+    <div class="alert alert-error gis-error" id="gis-error" role="alert" hidden></div>
+  </div>
+  {{ google_config|json_script:"gis-config" }}
+  <script>
+  (function () {
+    var cfg = JSON.parse(document.getElementById("gis-config").textContent);
+    var nonce = cfg.nonce;
+    var slot = document.getElementById("gis-button");
+    var errBox = document.getElementById("gis-error");
+    var csrf = function () {
+      var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
+      return el ? el.value : "";
+    };
+    function showError(msg) { errBox.textContent = msg; errBox.hidden = false; }
+
+    function onCredential(resp) {
+      errBox.hidden = true;
+      slot.classList.add("is-busy");
+      fetch(cfg.tokenUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() },
+        body: JSON.stringify({ credential: resp.credential, next: cfg.next })
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (res.ok && res.d.redirect) { window.location.assign(res.d.redirect); return; }
+          slot.classList.remove("is-busy");
+          if (res.d.nonce) { nonce = res.d.nonce; init(); }
+          showError(res.d.error || "Google sign-in didn't work. Please try again.");
+        })
+        .catch(function () {
+          slot.classList.remove("is-busy");
+          showError("Couldn't reach the portal. Please check your connection and try again.");
+        });
+    }
+
+    function init() {
+      var dark = document.documentElement.dataset.theme === "dark";
+      var opts = { client_id: cfg.clientId, callback: onCredential, nonce: nonce,
+                   ux_mode: "popup", auto_select: false, cancel_on_tap_outside: true };
+      if (cfg.hd) opts.hd = cfg.hd;
+      google.accounts.id.initialize(opts);
+      slot.innerHTML = "";
+      google.accounts.id.renderButton(slot, {
+        type: "standard", theme: dark ? "filled_black" : "outline", size: "large",
+        text: "continue_with", shape: "rectangular", logo_alignment: "center",
+        width: Math.min(400, Math.max(200, Math.round(slot.getBoundingClientRect().width)))
+      });
+    }
+
+    function load() {
+      if (window.google && google.accounts && google.accounts.id) { init(); return; }
+      var s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.onload = init;
+      s.onerror = function () {
+        slot.innerHTML = "";
+        showError("Google sign-in couldn't load (blocked or offline). Please sign in with your password.");
+      };
+      document.head.appendChild(s);
+    }
+    load();
+    // Redraw in the other colours when the day/night switch is used.
+    new MutationObserver(function () { if (window.google && google.accounts) init(); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  })();
+  </script>
   {% else %}
-  {# Google sign-in isn't configured on this server (GOOGLE_CLIENT_ID / SECRET in .env). #}
+  {# Google sign-in isn't configured on this server (GOOGLE_CLIENT_ID in .env). #}
   <div x-data="{ open: false }" @keydown.escape.window="open = false">
     <div class="divider-or"><span>or</span></div>
     <button type="button" class="btn btn-block btn-google" @click="open = true">

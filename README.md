@@ -385,7 +385,8 @@ Settings are read from environment variables or a `.env` file (see
 | `URL_PREFIX` | Path the portal is served under, e.g. `/assets` | empty (host root) |
 | `PORTAL_BASE_URL` | Full address used in QR labels and emails, e.g. `https://csisdata.bits-pilani.ac.in/assets` | the address in use |
 | `MAX_UPLOAD_MB`, `BULK_UPLOAD_MAX_MB` | Upload limits per file | `50`, `10` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google; off while empty | empty |
+| `GOOGLE_CLIENT_ID` | Sign in with Google (Google's button); off while empty | empty |
+| `GOOGLE_CLIENT_SECRET` | Only for the older redirect flow instead of the button | empty |
 | `GOOGLE_REQUIRE_WORKSPACE`, `GOOGLE_HOSTED_DOMAINS` | Accept only institute-managed Google accounts | `True`, any Workspace domain |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` | SMTP for reminders; off while `EMAIL_HOST` is empty | empty, `587`, TLS |
 | `WARRANTY_REMINDER_DAYS`, `WARRANTY_DIGEST_TO` | Reminder stages; summary recipients | `60,30,7`; every active HoD |
@@ -442,8 +443,9 @@ redirect and static file (`FORCE_SCRIPT_NAME`), and the session and CSRF cookies
 are scoped to `/assets/` with their own names. The setup script installs an Nginx
 snippet for the existing server block rather than a site of its own.
 
-Sign-in with Google (OpenID Connect, BITS Workspace accounts only, existing users
-only) is turned on by `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. Warranty reminder
+Sign-in with Google (Google's button: a signed ID token checked with
+`google-auth`; BITS Workspace accounts only, existing users only) is turned on by
+`GOOGLE_CLIENT_ID` alone; with `GOOGLE_CLIENT_SECRET` too it uses the redirect flow instead. Warranty reminder
 emails go out daily from a systemd timer (`manage.py send_warranty_reminders`):
 owners at 60, 30 and 7 days before the end date, plus a summary for the HoD; each
 stage is recorded so nothing is sent twice. DEPLOYMENT.md, parts B–D, covers

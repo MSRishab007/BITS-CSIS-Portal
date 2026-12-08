@@ -1956,3 +1956,10 @@ mark.hl { background: color-mix(in srgb, var(--bits-yellow) 38%, transparent); c
   .email-wrap.has-ghost.has-btn input { padding-right: 11px !important; }
 }
 @media (pointer: coarse) { .email-ghost .eg-rest::after { display: none; } }
+
+/* Google's own sign-in button (login.html, button mode) */
+.gis-slot { display: flex; justify-content: center; min-height: 44px; align-items: center; transition: opacity .2s; }
+.gis-slot.is-busy { opacity: .45; pointer-events: none; }
+.gis-slot iframe { color-scheme: normal; }
+.gis-loading { font-size: .8rem; color: var(--muted); }
+.gis-error { margin-top: 12px; }

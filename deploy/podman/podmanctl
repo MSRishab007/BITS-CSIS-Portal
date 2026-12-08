@@ -135,6 +135,11 @@ exec_manage() {
   podman exec "${tty[@]}" "$WEB" python manage.py "$@"
 }
 
+restart_all() {
+  sysd restart "$WEB.service"; wait_healthy && say "Portal restarted." || die "not answering; see: podmanctl logs"
+  sysd restart "$JOBS.service"
+}
+
 cmd="${1:-status}"; shift || true
 case "$cmd" in
   install)
@@ -182,9 +187,7 @@ case "$cmd" in
     say "Linger (start at boot): $(loginctl show-user "$USER" -p Linger --value 2>/dev/null || echo unknown)" ;;
   logs) podman logs -f --tail 100 "$WEB" ;;
   jobs-logs) podman logs -f --tail 100 "$JOBS" ;;
-  restart)
-    sysd restart "$WEB.service"; wait_healthy && say "Portal restarted." || die "not answering; see $0 logs"
-    sysd restart "$JOBS.service" ;;
+  restart) restart_all ;;
   stop) sysd stop "$JOBS.service" "$WEB.service"; say "Stopped (starts again at the next reboot; '$0 start' to start now)." ;;
   start) sysd start "$WEB.service"; wait_healthy && sysd start "$JOBS.service" && say "Started." ;;
   update)
@@ -192,7 +195,7 @@ case "$cmd" in
     say "==> Code"; git -C "$APP" pull --ff-only
     build
     write_units; sysd daemon-reload
-    say "==> Restart"; "$0" restart
+    say "==> Restart"; restart_all
     podman image prune -f >/dev/null 2>&1 || true ;;
   backup) exec_manage portal_backup ;;
   manage) exec_manage "$@" ;;

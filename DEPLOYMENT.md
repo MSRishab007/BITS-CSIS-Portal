@@ -1,4 +1,9 @@
-# Hosting the portal at csisdata.bits-pilani.ac.in/assets
+# Hosting the portal at csisdata.bits-pilani.ac.in
+
+> **On CSIS-WEB (no sudo, IT runs Nginx):** follow
+> [Without sudo](#without-sudo-csis-web-it-runs-the-web-server). Parts A and the
+> systemd parts below are for a server where you have `sudo`. The path (`/assets`,
+> `/inventory`, …) is a single setting, `URL_PREFIX`; this guide uses `/assets` in its examples.
 
 This guide installs the CSIS Asset Inventory on the department server so that it
 opens at **https://csisdata.bits-pilani.ac.in/assets/**, next to whatever
@@ -13,6 +18,7 @@ start with `/assets/`.
 | [C](#part-c-sign-in-with-google) | Sign in with Google (BITS accounts) | 15 min |
 | [D](#part-d-warranty-reminder-emails) | Warranty reminder emails | 15 min |
 | [E](#part-e-running-it) | Backups (nightly, weekly email, Google Drive), updates, logs, troubleshooting | reference |
+| [Without sudo](#without-sudo-csis-web-it-runs-the-web-server) | **CSIS-WEB:** install as the `inventory` user; IT forwards `/inventory` to `127.0.0.1:8081` | 20 min |
 | [Docker](#running-with-docker-instead-of-part-a) | The same, with Docker containers instead of part A | 30 min |
 
 ```
@@ -616,6 +622,114 @@ it refreshes the Nginx snippet and keeps your `.env`.
 | `scripts/setup.sh` | first-time setup (`setup.sh https://host/path`) |
 | `scripts/update.sh` | install a new version |
 | `scripts/offsite-copy.sh` | copy backups to another machine |
+
+---
+
+## Without sudo (CSIS-WEB: IT runs the web server)
+
+Use this when you log in as an ordinary user (e.g. `inventory`) without `sudo`, and IT
+forwards the portal's path to a local port, e.g. **`/inventory` → `http://127.0.0.1:8081`**.
+Everything lives in your home folder. No admin rights are needed at any step:
+
+| In `~/asset-portal/` | What |
+|---|---|
+| `app/` | the code and `.env` (settings) |
+| `venv/` | Python packages |
+| `data/` | **database and bills: the irreplaceable part** |
+| `backups/`, `logs/`, `run/` | nightly backups, logs, process id |
+
+The portal serves its own CSS/JS and checks permission before sending each bill, so IT's
+web server only forwards requests. The scheduled jobs go in your crontab:
+- a check every 5 minutes that restarts the portal if it stopped (this also covers reboots);
+- the backup at 02:30;
+- the warranty reminders at 09:00;
+- the weekly email backup on Monday at 07:30.
+
+### 1. Check the server
+
+```bash
+ssh inventory@172.24.16.207
+python3 --version     # 3.10 or newer
+git --version
+crontab -l            # "no crontab for inventory" is fine; "not allowed" means ask IT
+```
+
+If Python is older than 3.10, install a newer one without admin rights:
+`curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env && uv python install 3.12`.
+
+### 2. Install
+
+```bash
+mkdir -p ~/asset-portal
+git clone https://github.com/MSRishab007/BITS-CSIS-Portal.git ~/asset-portal/app
+bash ~/asset-portal/app/deploy/user/install.sh https://csisdata.bits-pilani.ac.in/inventory 8081
+```
+
+The first argument is the address people will open. Its path (`/inventory`) must match the
+path IT forwards. The second argument is the port IT forwards to (8081). The script:
+- installs the packages;
+- writes `.env` with every setting (see *All settings* in part E);
+- creates the database;
+- installs the cron jobs;
+- starts the portal.
+
+It's safe to run again.
+
+### 3. Create the first Admin
+
+```bash
+cd ~/asset-portal/app
+~/asset-portal/venv/bin/python manage.py createsuperuser
+```
+
+### 4. Ask IT to forward the path
+
+Send IT the file `deploy/user/nginx-for-it.conf`. It contains these lines for the csisdata
+`server { listen 443 … }` block:
+
+```nginx
+location = /inventory { return 301 /inventory/; }
+location ^~ /inventory/ {
+    proxy_pass http://127.0.0.1:8081;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_redirect off;
+    client_max_body_size 55m;
+    proxy_read_timeout 120s;
+}
+```
+
+The three things that matter:
+- **`Host`** must be passed through;
+- **`X-Forwarded-Proto`** tells the portal the page is HTTPS;
+- **`client_max_body_size 55m`**: Nginx's default of 1 MB would reject most bill uploads.
+
+`proxy_pass` with or without a trailing slash both work.
+
+Until IT has done this, you can check the portal from the server itself:
+`curl -s -H "Host: csisdata.bits-pilani.ac.in" http://127.0.0.1:8081/healthz/`.
+
+### 5. Day to day
+
+`~/asset-portal/app/deploy/user/portalctl` does everything (tip: `alias portalctl=~/asset-portal/app/deploy/user/portalctl`):
+
+| Command | What |
+|---|---|
+| `portalctl status` | running? answering? address, data size |
+| `portalctl restart` | after editing `.env` (reloads without dropping requests) |
+| `portalctl update` | after pushing new code: backup, pull, packages, database, static files, reload |
+| `portalctl logs` | follow the logs |
+| `portalctl backup` | full backup now |
+| `portalctl stop` / `start` | stop or start it (cron restarts a stopped portal within 5 minutes; to keep it stopped, comment out the `ensure` lines with `crontab -e`) |
+| `portalctl manage <command>` | any `manage.py` command, e.g. `portalctl manage changepassword you@pilani.bits-pilani.ac.in`, `portalctl manage axes_reset_username …`, `portalctl manage sendtestemail …` |
+
+Google sign-in (part C), email (part D) and the weekly email backup work exactly as described
+there. Edit `~/asset-portal/app/.env`, then run `portalctl restart`. The Google redirect URI becomes
+`https://csisdata.bits-pilani.ac.in/inventory/accounts/google/callback/`.
+Restoring: `portalctl stop`, then `portalctl manage portal_restore ~/asset-portal/backups/<file>.tar.gz`, then `portalctl start`.
+For off-server copies, use `~/asset-portal/backups`: the Google Drive (rclone) steps work without sudo.
+
 
 ---
 

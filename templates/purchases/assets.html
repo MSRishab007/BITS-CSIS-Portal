@@ -9,7 +9,7 @@
     <p>Every physical unit: where it is, who looks after it and whether it works. {{ page.paginator.count }} unit{{ page.paginator.count|pluralize }}{% if f.is_filtered %} match your filters{% endif %}.</p>
   </div>
   <div class="actions">
-    <a class="btn" hx-boost="false" href="{% url 'assets:labels' %}?{{ querystring }}" title="QR labels for the units shown">{% include "partials/icon.html" with name="printer" %} Print labels</a>
+    {% if page.paginator.count %}<a class="btn" hx-boost="false" href="{% url 'assets:labels' %}?{{ querystring }}" title="QR labels for the units shown">{% include "partials/icon.html" with name="printer" %} Print labels</a>{% endif %}
     <a class="btn" hx-boost="false" data-download="Asset register export" href="{% url 'assets:export' %}?{{ querystring }}" title="Download what's shown as Excel">{% include "partials/icon.html" with name="download" %} Export to Excel</a>
     <a class="btn btn-primary" href="{% url 'purchases:create' %}?kind=EXISTING">{% include "partials/icon.html" with name="plus" %} Add existing asset</a>
   </div>

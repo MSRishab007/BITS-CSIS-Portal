@@ -12,7 +12,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls")),
     path("purchases/", include("apps.purchases.urls")),
-    path("assets/", include("apps.purchases.asset_urls")),
+    # Not "assets/": the portal itself is served under /assets on csisdata.
+    path("units/", include("apps.purchases.asset_urls")),
     # Units: QR labels open /u/<public code>/; /u/<number>/ is a short link for signed-in users
     path("u/<int:pk>/", unit_views.unit_short, name="unit_short"),
     path("u/<slug:token>/", unit_views.unit_public, name="unit_public"),

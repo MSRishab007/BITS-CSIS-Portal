@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Run the portal without sudo (deploy/user/install.sh sets it up).
+#
+#   portalctl status        is it running? does it answer?
+#   portalctl start|stop|restart
+#   portalctl logs          follow the logs (Ctrl+C to stop)
+#   portalctl update        backup, git pull, packages, database, static, reload
+#   portalctl backup        full backup now (database + bills)
+#   portalctl reminders     warranty reminder emails (cron: daily 09:00)
+#   portalctl email-backup  weekly email backup (cron: Monday 07:30)
+#   portalctl ensure        start it if it isn't running (cron: every 5 min, at boot)
+#   portalctl manage …      any manage.py command, e.g. portalctl manage changepassword you@…
+set -uo pipefail
+
+APP="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+BASE="$(dirname "$APP")"
+PY="$BASE/venv/bin/python"
+PIDFILE="$BASE/run/gunicorn.pid"
+LOG="$BASE/logs"
+cd "$APP"
+
+setting() { grep -m1 "^$1=" .env 2>/dev/null | cut -d= -f2- | tr -d '"' ; }
+PORT="$(setting PORTAL_PORT)"; PORT="${PORT:-8081}"
+HOSTNAME_="$(setting ALLOWED_HOSTS | cut -d, -f1)"
+
+pid() { [[ -f "$PIDFILE" ]] && cat "$PIDFILE"; }
+running() { local p; p="$(pid)"; [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null; }
+healthy() {
+  "$PY" - "$PORT" "$HOSTNAME_" <<'PYEOF' 2>/dev/null
+import sys, urllib.request as u
+port, host = sys.argv[1], sys.argv[2] or "localhost"
+r = u.urlopen(u.Request(f"http://127.0.0.1:{port}/healthz/", headers={"Host": host}), timeout=5)
+sys.exit(0 if r.status == 200 else 1)
+PYEOF
+}
+
+start() {
+  if running; then echo "Already running (pid $(pid))."; return 0; fi
+  mkdir -p "$BASE/run" "$LOG"
+  "$BASE/venv/bin/gunicorn" config.wsgi:application \
+    --bind "127.0.0.1:$PORT" \
+    --workers 3 --threads 2 --worker-class gthread \
+    --timeout 120 --graceful-timeout 30 \
+    --max-requests 2000 --max-requests-jitter 200 \
+    --forwarded-allow-ips "127.0.0.1" \
+    --daemon --pid "$PIDFILE" \
+    --access-logfile "$LOG/access.log" --error-logfile "$LOG/gunicorn.log" --capture-output
+  for _ in $(seq 1 20); do sleep 1; healthy && { echo "Started on 127.0.0.1:$PORT (pid $(pid))."; return 0; }; done
+  echo "Started, but it doesn't answer yet. See: tail -50 $LOG/gunicorn.log"; return 1
+}
+
+stop() {
+  if ! running; then echo "Not running."; rm -f "$PIDFILE"; return 0; fi
+  kill -TERM "$(pid)"
+  for _ in $(seq 1 30); do running || { echo "Stopped."; rm -f "$PIDFILE"; return 0; }; sleep 1; done
+  echo "Still stopping; forcing."; kill -KILL "$(pid)" 2>/dev/null; rm -f "$PIDFILE"
+}
+
+restart() {
+  # HUP = load the new code and settings without dropping requests.
+  if running; then kill -HUP "$(pid)"; sleep 3
+    healthy && echo "Reloaded (pid $(pid))." || { echo "Reload didn't answer; restarting."; stop; start; }
+  else start; fi
+}
+
+status() {
+  if running; then echo "Running (pid $(pid)) on 127.0.0.1:$PORT"; else echo "NOT running"; fi
+  if healthy; then echo "Answers: OK"; else echo "Answers: NO"; fi
+  echo "Address : $(setting PORTAL_BASE_URL)/"
+  echo "Data    : $(du -sh "$BASE/data" 2>/dev/null | cut -f1)   Backups: $(ls "$BASE/backups" 2>/dev/null | wc -l) files"
+}
+
+manage() { "$PY" manage.py "$@"; }
+
+case "${1:-status}" in
+  start) start ;;
+  stop) stop ;;
+  restart|reload) restart ;;
+  status) status ;;
+  logs) tail -n 50 -F "$LOG/portal.log" "$LOG/gunicorn.log" ;;
+  ensure)
+    if ! running || ! healthy; then
+      echo "$(date '+%F %T') not answering; restarting" >> "$LOG/ensure.log"
+      running && stop >/dev/null
+      start >> "$LOG/ensure.log" 2>&1
+    fi ;;
+  backup) manage portal_backup >> "$LOG/jobs.log" 2>&1 ;;
+  reminders) manage send_warranty_reminders >> "$LOG/jobs.log" 2>&1 ;;
+  email-backup) manage email_backup >> "$LOG/jobs.log" 2>&1 ;;
+  update)
+    set -e
+    echo "==> Backup"; manage portal_backup
+    echo "==> Code"; git pull --ff-only
+    echo "==> Packages"; "$BASE/venv/bin/pip" install -q -r requirements.txt
+    echo "==> Database"; manage migrate --noinput
+    echo "==> Static files"; manage collectstatic --noinput -v0
+    echo "==> Reload"; restart ;;
+  manage) shift; manage "$@" ;;
+  *) sed -n '2,15p' "$0"; exit 1 ;;
+esac

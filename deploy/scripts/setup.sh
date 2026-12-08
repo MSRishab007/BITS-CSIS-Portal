@@ -78,6 +78,7 @@ STATIC_MANIFEST=True
 SECURE_HSTS_SECONDS=0
 MAX_UPLOAD_MB=50
 BULK_UPLOAD_MAX_MB=10
+PUBLIC_UNIT_PAGES=True
 
 # ---- Sign in with Google (DEPLOYMENT.md, part C). Off while empty. ----
 GOOGLE_CLIENT_ID=
@@ -92,6 +93,10 @@ EMAIL_HOST_PASSWORD=
 DEFAULT_FROM_EMAIL=
 WARRANTY_REMINDER_DAYS=60,30,7
 WARRANTY_DIGEST_TO=
+
+# ---- Weekly email backup (DEPLOYMENT.md, Backups). Off while empty. ----
+BACKUP_EMAIL_TO=
+BACKUP_EMAIL_MAX_MB=18
 ENV
   chown portal:portal "$APP/.env"; chmod 600 "$APP/.env"
   echo "    created $APP/.env"

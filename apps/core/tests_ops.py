@@ -133,8 +133,9 @@ class EmailBackupTests(OpsBase):
 
         archive = self.tmp / names[1]
         archive.write_bytes(msg.attachments[1][1])
-        with tarfile.open(archive) as tar:
-            tar.extract("db.sqlite3", self.tmp / "x", filter="data")
+        (self.tmp / "x").mkdir()
+        with tarfile.open(archive) as tar:   # read the file directly: works on every Python version
+            (self.tmp / "x" / "db.sqlite3").write_bytes(tar.extractfile("db.sqlite3").read())
         con = sqlite3.connect(self.tmp / "x" / "db.sqlite3")
         hashes = {r[0] for r in con.execute("select password from accounts_user")}
         self.assertTrue(hashes and all(h.startswith("!") for h in hashes), hashes)

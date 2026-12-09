@@ -239,9 +239,16 @@ class TableScrollTests(TestCase):
         from pathlib import Path
         from django.conf import settings
         css = (Path(settings.BASE_DIR) / "static/css/app.css").read_text(encoding="utf-8")
-        for rule in re.findall(r"[^{}]*\.table-wrap[^{}]*\{[^}]*overscroll-behavior[^}]*\}", css):
-            self.assertNotRegex(rule, r"overscroll-behavior:\s*(contain|none)", rule)
-        self.assertIn("overscroll-behavior-y: auto", css)
+        css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)   # comments aren't rules
+        # Nor on the sideways axis: a touchpad swipe is slightly diagonal, and
+        # overscroll-behavior-x: contain gave the whole gesture to the table.
+        for name in ("table-wrap", "unit-grid-wrap", "table", "chart", "flip"):
+            for rule in re.findall(r"[^{}]*\." + name + r"\b[^{}]*\{[^}]*\}", css):
+                selector, body = rule.split("{", 1)
+                if "overscroll-behavior" in body:
+                    self.fail(f"overscroll-behavior on a table/chart box: {selector.strip()}")
+        # The page itself still stops swipe-to-go-back.
+        self.assertIn("html { -webkit-text-size-adjust: 100%; overscroll-behavior: none;", css)
 
 
 class DashboardSpacingTests(TestCase):

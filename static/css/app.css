@@ -83,11 +83,12 @@
    their scroll to themselves. */
 html { -webkit-text-size-adjust: 100%; overscroll-behavior: none; overflow-x: clip; }
 body { overscroll-behavior: none; overflow-x: clip; }
-/* Sideways scrollers (wide tables) keep only their sideways scroll to themselves.
-   They must not block up/down: a box that scrolls sideways is also a vertical
-   scroll container, and "contain" on both axes stopped the mouse wheel from
-   scrolling the page while the pointer was over a table. */
-.table-wrap, .unit-grid-wrap { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
+/* Wide-table boxes (.table-wrap, .unit-grid-wrap, also the tables on flipped
+   chart cards) must NOT set overscroll-behavior on either axis. A touchpad's
+   up/down swipe carries a little sideways movement; with "contain" on x, the
+   browser gave the whole gesture to the table and the page didn't scroll while
+   the pointer was over a table. Swipe-to-go-back is already prevented by
+   overscroll-behavior: none on html/body above. */
 .cmdk-list, .ms-options, .drawer { overscroll-behavior-y: contain; }
 body {
   margin: 0; font-family: var(--font); font-size: 14px; line-height: 1.55; letter-spacing: -.003em;

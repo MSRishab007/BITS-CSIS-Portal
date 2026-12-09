@@ -33,6 +33,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from apps.accounts.pending import OwnerError, resolve_owner
 from apps.accounts.backends import find_user
 from apps.catalog.models import (
     Category, CustomField, FundingSource, ItemType, Vendor, Venue, normalize_vendor_name,
@@ -112,7 +113,11 @@ def build_columns(user) -> list[Column]:
     cols = []
     if user.can_view_all_records:
         cols.append(Column("owner", "Faculty email or username", level="owner", width=26,
-                           help="Who the purchase belongs to. Leave blank for yourself."))
+                           help="Who the purchase belongs to. Leave blank for yourself. Someone not in the "
+                                "portal yet: their BITS email (they're added as 'not yet added')."))
+        cols.append(Column("owner_name", "Faculty name (if not in the portal)", level="owner", width=24,
+                           help="Optional. Only used for someone not in the portal yet; otherwise taken "
+                                "from their email."))
     need = "Required for a purchase; optional for an existing asset."
     cols += [
         Column("record_type", "Record type", help="Blank = Purchase. Choose 'Existing asset' for equipment "
@@ -625,6 +630,7 @@ class ImportResult:
     errors: list[RowError] = field(default_factory=list)
     invoices: list[dict] = field(default_factory=list)
     new_vendors: list[str] = field(default_factory=list)
+    new_owners: list[str] = field(default_factory=list)     # "not yet added" people this upload creates
     new_venues: list[str] = field(default_factory=list)
     row_count: int = 0
     committed: bool = False
@@ -693,7 +699,7 @@ def run_import(headers: list[str], data: list[tuple[int, list]], user, commit: b
         result.errors.append(RowError(row, header, message))
 
     lookups = Lookups()
-    invoice_keys = ("owner", "record_type", "invoice_number", "vendor", "invoice_date", "order_number", "order_date",
+    invoice_keys = ("owner", "owner_name", "record_type", "invoice_number", "vendor", "invoice_date", "order_number", "order_date",
                     "purchase_date", "delivery_date", "bill_amount", "invoice_remarks") + tuple(
         c.key for c in cols if c.key.startswith("extra_p:"))
 
@@ -744,10 +750,20 @@ def run_import(headers: list[str], data: list[tuple[int, list]], user, commit: b
             owner_raw = _cell_str(h.get("owner"))
             if owner_raw:
                 found = find_user(owner_raw)
+                if found is None and "@" in owner_raw:
+                    # Someone not in the portal yet: keep them as "not yet added".
+                    try:
+                        found, created = resolve_owner(owner_raw, _cell_str(h.get("owner_name")), created_by=user)
+                    except OwnerError as exc:
+                        err(hrow("owner"), "owner", str(exc))
+                        continue
+                    if created:
+                        result.new_owners.append(f"{found.full_name} ({found.email})")
                 if found is None:
-                    err(hrow("owner"), "owner", f"No user '{owner_raw}'.")
+                    err(hrow("owner"), "owner", f"No user '{owner_raw}'. For someone not in the portal yet, "
+                                                "use their BITS email.")
                     continue
-                if not found.is_active:
+                if not found.is_active and not found.pending:
                     err(hrow("owner"), "owner", f"{found.full_name} is deactivated.")
                     continue
                 owner = found

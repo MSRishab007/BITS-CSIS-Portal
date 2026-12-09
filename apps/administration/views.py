@@ -10,10 +10,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.models import Role, User
 from apps.accounts.passwords import generate_password, set_generated_password
+from apps.accounts.pending import add_to_portal
 from apps.catalog.models import Category, CustomField, FundingSource, ItemType, Vendor, Venue
 
 from . import forms
-from .permissions import can_manage_user, manager_required, viewer_required
+from .permissions import assignable_roles, can_manage_user, manager_required, viewer_required
 
 
 def _credentials_page(request, creds, title):
@@ -34,8 +35,10 @@ def people_list(request):
     people = User.objects.annotate(invoice_count=Count("purchases"))
     if status == "active":
         people = people.filter(is_active=True)
+    elif status == "pending":
+        people = people.filter(pending=True)
     elif status == "inactive":
-        people = people.filter(is_active=False)
+        people = people.filter(is_active=False, pending=False)
     if role in Role.values:
         people = people.filter(role=role)
     if q:
@@ -47,7 +50,8 @@ def people_list(request):
         "lists": LISTS, "section": "people", "can_edit": request.user.can_manage_faculty,
         "counts": {
             "active": User.objects.filter(is_active=True).count(),
-            "inactive": User.objects.filter(is_active=False).count(),
+            "pending": User.objects.filter(pending=True).count(),
+            "inactive": User.objects.filter(is_active=False, pending=False).count(),
         },
     })
 
@@ -55,15 +59,25 @@ def people_list(request):
 @manager_required
 @require_http_methods(["GET", "POST"])
 def person_add(request):
-    form = forms.PersonForm(request.POST or None, actor=request.user)
+    # Adding someone who is already "not yet added" (named as an owner earlier)
+    # turns that entry into their account, so their records are theirs at once.
+    pending = None
+    if request.method == "POST":
+        pending = User.objects.filter(email__iexact=(request.POST.get("email") or "").strip(), pending=True).first()
+    form = forms.PersonForm(request.POST or None, instance=pending, actor=request.user)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
-        user.created_by = request.user
+        if pending is None:
+            user.created_by = request.user
+        add_to_portal(user)
         password = generate_password()
         user.set_password(password)
-        user.must_change_password = True
         user.save()
-        return _credentials_page(request, [(user, password)], f"{user.full_name} added")
+        title = f"{user.full_name} added"
+        if pending is not None:
+            n = user.purchases.count()
+            title += f" ({n} record{'s' if n != 1 else ''} already theirs)"
+        return _credentials_page(request, [(user, password)], title)
     return render(request, "administration/person_form.html", {"form": form, "mode": "add"})
 
 
@@ -75,8 +89,12 @@ def people_bulk_add(request):
         creds = []
         with transaction.atomic():
             for p in form.cleaned_data["lines"]:
-                user = User(full_name=p["full_name"], email=p["email"], role=p["role"], created_by=request.user)
-                user.full_clean(exclude=["password", "username"])
+                user = p.get("pending")
+                if user is not None:       # named as an owner earlier: becomes their account
+                    add_to_portal(user, role=p["role"], full_name=p["full_name"])
+                else:
+                    user = User(full_name=p["full_name"], email=p["email"], role=p["role"], created_by=request.user)
+                    user.full_clean(exclude=["password", "username"])
                 password = generate_password()
                 user.set_password(password)
                 user.must_change_password = True
@@ -112,6 +130,9 @@ def person_edit(request, pk):
 @require_POST
 def person_toggle_active(request, pk):
     person = _get_manageable(request, pk)
+    if person.pending:
+        messages.error(request, f"{person.full_name} hasn't been added yet: use 'Add to portal'.")
+        return redirect("administration:people")
     if person.pk == request.user.pk:
         messages.error(request, "You can't deactivate your own account.")
         return redirect("administration:people")
@@ -122,6 +143,30 @@ def person_toggle_active(request, pk):
     else:
         messages.success(request, f"{person.full_name} has been deactivated. Their purchase records are kept.")
     return redirect("administration:people")
+
+
+@manager_required
+@require_http_methods(["GET", "POST"])
+def person_add_pending(request, pk):
+    """Add a "not yet added" person (named as an owner earlier) to the portal."""
+    person = _get_manageable(request, pk)
+    if not person.pending:
+        return redirect("administration:people")
+    roles = assignable_roles(request.user)
+    if request.method == "POST":
+        role = request.POST.get("role") or Role.FACULTY
+        if role not in {v for v, _ in roles}:
+            role = Role.FACULTY
+        add_to_portal(person, role=role)
+        password = generate_password()
+        person.set_password(password)
+        person.save()
+        n = person.purchases.count()
+        return _credentials_page(request, [(person, password)],
+                                 f"{person.full_name} added ({n} record{'s' if n != 1 else ''} already theirs)")
+    return render(request, "administration/add_pending.html", {
+        "person": person, "roles": roles, "records": person.purchases.count(),
+    })
 
 
 @manager_required

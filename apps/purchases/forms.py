@@ -14,6 +14,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.forms import inlineformset_factory
 
+from apps.accounts.forms import add_email_domain_button
+from apps.accounts.pending import OwnerError, resolve_owner
 from apps.catalog.models import (
     Category, CustomField, FundingSource, ItemType, Vendor, Venue, clean_extra, normalize_vendor_name,
 )
@@ -90,6 +92,11 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
 
     vendor = forms.ModelChoiceField(queryset=Vendor.objects.all(), required=False, widget=forms.HiddenInput)
     vendor_name = forms.CharField(label="Vendor", max_length=200, required=False)
+    # HoD/Admin: the owner may be a faculty member who isn't in the portal yet.
+    new_owner_email = forms.CharField(label="Their BITS email", max_length=254, required=False,
+                                      widget=forms.EmailInput(attrs={"autocomplete": "off"}))
+    new_owner_name = forms.CharField(label="Their name", max_length=150, required=False,
+                                     help_text="Optional; taken from the email if left blank.")
 
     class Meta:
         model = Purchase
@@ -111,13 +118,21 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
         if user.can_view_all_records:
             # Admin/HoD can record a purchase on behalf of a faculty member.
             User = get_user_model()
-            self.fields["owner"].queryset = active_or_current(User.objects.all(), self.instance.owner_id)
+            people = User.objects.filter(Q(is_active=True) | Q(pending=True))
+            if self.instance.owner_id:
+                people = people | User.objects.filter(pk=self.instance.owner_id)
+            self.fields["owner"].queryset = people.distinct().order_by("full_name")
             self.fields["owner"].label = "Purchased by"
-            self.fields["owner"].label_from_instance = lambda u: f"{u.full_name} ({u.username})"
+            self.fields["owner"].required = False      # or a new email below
+            self.fields["owner"].label_from_instance = (
+                lambda u: f"{u.full_name} ({u.username})" + (" · not yet added" if u.pending else ""))
             if not self.instance.pk and not self.initial.get("owner"):
                 self.initial["owner"] = user.pk
+            add_email_domain_button(self.fields["new_owner_email"])
         else:
             del self.fields["owner"]
+            del self.fields["new_owner_email"]
+            del self.fields["new_owner_name"]
             if not self.instance.pk:
                 self.instance.owner = user
         self.fields["vendor"].queryset = active_or_current(Vendor.objects.all(), self.instance.vendor_id)
@@ -148,8 +163,29 @@ class PurchaseForm(CustomFieldsMixin, forms.ModelForm):
                 self.vendor_created = created
         cleaned["vendor"] = vendor
         self.instance.vendor = vendor
+        self.resolve_owner_field(cleaned)
         self.clean_custom_fields()
         return cleaned
+
+    def resolve_owner_field(self, cleaned):
+        """HoD/Admin: a person from the list, or a BITS email of someone not in
+        the portal yet (kept as "not yet added"; the view's transaction rolls it
+        back if the form has other errors)."""
+        if "owner" not in self.fields:
+            return
+        email = (cleaned.get("new_owner_email") or "").strip()
+        self.owner_created = False
+        if email:
+            try:
+                owner, self.owner_created = resolve_owner(email, cleaned.get("new_owner_name") or "",
+                                                          created_by=self.user)
+            except OwnerError as exc:
+                self.add_error("new_owner_email", str(exc))
+                return
+            cleaned["owner"] = owner
+            self.instance.owner = owner
+        elif cleaned.get("owner") is None:
+            self.add_error("owner", "Choose who it belongs to, or enter the email of someone not in the portal yet.")
 
     def _post_clean(self):
         super()._post_clean()

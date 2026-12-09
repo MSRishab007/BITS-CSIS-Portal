@@ -1,5 +1,7 @@
 {% autoescape off %}{{ actor.full_name|default:"Someone" }} added {{ count }} item{{ count|pluralize }} to the {{ PORTAL_NAME }}{% if how == "bulk" %} by bulk upload{% endif %}{% if owners|length > 1 or owners.0 != actor.full_name %} (owner{{ owners|pluralize }}: {{ owners|join:", " }}){% endif %}:
 
-{% include "email/_item_groups.txt" %}- {{ PORTAL_NAME }}, {{ DEPARTMENT_SHORT }}
+{% include "email/_item_groups.txt" %}{% if pending_owners %}Not in the portal yet: {{ pending_owners|join:", " }}. An Admin can add them under People > Not yet added.
+
+{% endif %}- {{ PORTAL_NAME }}, {{ DEPARTMENT_SHORT }}
 {{ portal_url }}
 {% endautoescape %}

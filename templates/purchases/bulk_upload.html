@@ -95,6 +95,13 @@
     {% if result.new_vendors or result.new_venues %}<div class="stat-note">{{ result.new_vendors|join:", " }}{% if result.new_vendors and result.new_venues %} · {% endif %}{{ result.new_venues|join:", " }}</div>{% endif %}</div>
 </div>
 
+{% if result.new_owners %}
+<div class="alert alert-info" role="status">
+  <strong>{{ result.new_owners|length }} {{ result.new_owners|length|pluralize:"person isn't,people aren't" }} in the portal yet:</strong>
+  {{ result.new_owners|join:", " }}. Their records will be kept under their name, listed under People as
+  <em>Not yet added</em>. They can't sign in until an Admin adds them.
+</div>
+{% endif %}
 <section class="card">
   <div class="card-head"><div><h2>Preview of {{ filename }}</h2><p>All rows passed the checks. This is exactly what will be saved.</p></div>
     <span class="badge badge-ok">No problems</span></div>

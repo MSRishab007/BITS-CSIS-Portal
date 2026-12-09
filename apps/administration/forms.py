@@ -81,11 +81,13 @@ class BulkPeopleForm(forms.Form):
             if email in seen:
                 errors.append(f"Line {n}: {email} is listed twice.")
                 continue
-            if User.objects.filter(email=email).exists():
+            existing = User.objects.filter(email=email).first()
+            if existing is not None and not existing.pending:
                 errors.append(f"Line {n}: {email} already has an account.")
                 continue
             seen.add(email)
-            people.append({"full_name": name, "email": email, "role": role})
+            # A "not yet added" person (named as an owner earlier) becomes this account.
+            people.append({"full_name": name, "email": email, "role": role, "pending": existing})
         if errors:
             raise ValidationError(errors)
         if not people:

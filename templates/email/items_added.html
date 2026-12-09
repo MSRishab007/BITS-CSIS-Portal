@@ -1,7 +1,8 @@
 {% extends "email/_base.html" %}
 {% block body %}
 <p style="margin:0 0 12px;">Dear {{ person.full_name }},</p>
-<p style="margin:0;">{% if by_other %}<strong>{{ actor.full_name }}</strong> recorded{% else %}You recorded{% endif %} {{ count }} item{{ count|pluralize }}{% if how == "bulk" %} by bulk upload{% endif %}:</p>
+<p style="margin:0;">{% if by_other %}<strong>{{ actor.full_name }}</strong> recorded{% else %}You recorded{% endif %} {{ count }} item{{ count|pluralize }}{% if owner_not_emailed %} for <strong>{{ owner.full_name }}</strong> ({{ owner.email }}){% endif %}{% if how == "bulk" %} by bulk upload{% endif %}:</p>
 {% include "email/_item_groups.html" %}
+{% if owner_not_emailed %}<p style="margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#fff4dc;color:#8a5a00;font-size:14px;">{% if owner.pending %}{{ owner.full_name }} isn't in the portal yet, so wasn't emailed. These records will be theirs once an Admin adds them (People → Not yet added).{% else %}{{ owner.full_name }}'s account is deactivated, so they weren't emailed.{% endif %}</p>{% endif %}
 <p style="margin:14px 0 0;color:#6b7385;font-size:14px;">If anything here is wrong, open the record and correct it.</p>
 {% endblock %}

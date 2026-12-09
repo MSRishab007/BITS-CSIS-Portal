@@ -190,7 +190,7 @@ class ImportTests(BulkTestBase):
 
     def test_hod_uploads_for_faculty(self):
         r = self.upload(self.hod, [self.row(owner="f2"), self.row(owner="nobody", invoice_number="X")])
-        self.assertIn((3, "Faculty email or username", "No user 'nobody'."), self.errors(r))
+        self.assertIn((3, "Faculty email or username", "No user 'nobody'. For someone not in the portal yet, use their BITS email."), self.errors(r))
         r = self.upload(self.hod, [self.row(owner="f2"), self.row(owner="", invoice_number="X")])
         self.assertEqual(self.errors(r), [])
         self.client.post(reverse("purchases:bulk_confirm"))

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Add {{ person.full_name }}{% endblock %}
+{% block content %}
+<section class="card" style="max-width:600px">
+  <div class="eyebrow">People · Not yet added</div>
+  <h1>Add {{ person.full_name }} to the portal</h1>
+  <p class="muted">{{ person.email }} was named as the owner of {{ records }} record{{ records|pluralize }}
+    {% if person.created_by %}by {{ person.created_by.full_name }}{% endif %}. Adding them creates their account
+    with a temporary password (shown once on the next page). Those records are already theirs.
+    To fix their name or email first, use <a href="{% url 'administration:person_edit' person.pk %}">Edit details</a>.</p>
+  <form method="post" style="margin-top:18px">{% csrf_token %}
+    <div class="field" style="max-width:260px"><label for="role">Role</label>
+      <select id="role" name="role">{% for v, l in roles %}<option value="{{ v }}" {% if v == "FACULTY" %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="actions" style="margin-top:14px">
+      <button type="submit" class="btn btn-primary">{% include "partials/icon.html" with name="plus" %} Add to portal</button>
+      <a class="btn btn-ghost" href="{% url 'administration:people' %}?status=pending">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

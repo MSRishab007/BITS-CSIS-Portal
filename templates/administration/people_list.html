@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <div><div class="eyebrow">{% if can_edit %}Manage{% else %}View only{% endif %}</div><h1>People</h1>
-    <p>{{ counts.active }} active · {{ counts.inactive }} deactivated. Deactivated people can't sign in; their records are kept.{% if not can_edit %} Only an Admin can add or change people.{% endif %}</p></div>
+    <p>{{ counts.active }} active{% if counts.pending %} · {{ counts.pending }} not yet added{% endif %} · {{ counts.inactive }} deactivated. Deactivated people can't sign in; their records are kept.{% if counts.pending %} <em>Not yet added</em>: named as owners by a HoD or Admin; they can't sign in until an Admin adds them.{% endif %}{% if not can_edit %} Only an Admin can add or change people.{% endif %}</p></div>
   {% if can_edit %}
   <div class="actions">
     <a class="btn" href="{% url 'administration:people_bulk_add' %}">Add many</a>
@@ -20,6 +20,7 @@
       {% for v, l in roles %}<option value="{{ v }}" {% if role == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
     <div class="field"><label for="f-status">Status</label><select id="f-status" name="status" onchange="this.form.requestSubmit()">
       <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+      <option value="pending" {% if status == 'pending' %}selected{% endif %}>Not yet added{% if counts.pending %} ({{ counts.pending }}){% endif %}</option>
       <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Deactivated</option>
       <option value="all" {% if status == 'all' %}selected{% endif %}>Everyone</option></select></div>
     <div class="actions"><button class="btn" type="submit">{% include "partials/icon.html" with name="search" %} Search</button></div>
@@ -38,14 +39,16 @@
             <div class="small muted">{{ p.email }}{% if p.designation %} · {{ p.designation }}{% endif %}</div></div></div></td>
           <td class="mono small">{{ p.username }}</td>
           <td><span class="badge {% if p.role == 'HOD' %}badge-accent{% elif p.role == 'ADMIN' %}badge-warn{% endif %}">{{ p.get_role_display }}</span>
-            {% if not p.is_active %}<span class="badge badge-error">Deactivated</span>{% elif p.must_change_password %}<span class="badge" title="Hasn't set their own password yet">Awaiting first sign-in</span>{% endif %}</td>
+            {% if p.pending %}<span class="badge badge-warn" title="Named as an owner; can't sign in until an Admin adds them">Not yet added</span>{% elif not p.is_active %}<span class="badge badge-error">Deactivated</span>{% elif p.must_change_password %}<span class="badge" title="Hasn't set their own password yet">Awaiting first sign-in</span>{% endif %}</td>
           <td class="right">{{ p.invoice_count }}</td>
           <td class="small nowrap">{{ p.last_login|date:"d M Y"|default:"Never" }}</td>
           {% if can_edit %}<td class="right">
             {% if manageable %}
               {% include "partials/menu_open.html" %}
                 <a class="menu-item" href="{% url 'administration:person_edit' p.pk %}">{% include "partials/icon.html" with name="edit" %} Edit details</a>
-                {% if p.pk != user.pk %}
+                {% if p.pending %}
+                  <a class="menu-item" href="{% url 'administration:person_add_pending' p.pk %}">{% include "partials/icon.html" with name="plus" %} Add to portal</a>
+                {% elif p.pk != user.pk %}
                   {% if p.is_active %}<a class="menu-item" href="{% url 'administration:person_reset' p.pk %}">{% include "partials/icon.html" with name="key" %} Reset password</a>{% endif %}
                   <div class="menu-sep"></div>
                   <form method="post" action="{% url 'administration:person_toggle' p.pk %}">{% csrf_token %}

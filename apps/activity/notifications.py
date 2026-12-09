@@ -79,7 +79,9 @@ def notify_items_added(items, actor, request=None, how="form"):
     told = set()
     for owner, purchases in by_owner.items():
         to = []
-        if owner.is_active and owner.email:
+        # People who can't sign in (not yet added, or deactivated) aren't emailed.
+        owner_reachable = owner.is_active and bool(owner.email)
+        if owner_reachable:
             to.append(owner.email)
         if actor is not None and actor.pk != owner.pk and actor.email:
             to.append(actor.email)
@@ -88,7 +90,9 @@ def notify_items_added(items, actor, request=None, how="form"):
         groups = groups_for(purchases)
         n = sum(len(g["items"]) for g in groups)
         where = groups[0]["purchase"].reference if len(groups) == 1 else _plural(len(groups), "record")
-        ctx = {**base, "person": owner, "groups": groups, "count": n, "by_other": actor is not None and actor.pk != owner.pk}
+        ctx = {**base, "person": owner if owner_reachable else actor, "owner": owner, "groups": groups, "count": n,
+               "by_other": actor is not None and actor.pk != owner.pk and owner_reachable,
+               "owner_not_emailed": not owner_reachable}
         outbox.queue("items_added", f"[{short} Assets] Recorded: {_plural(n, 'item')} on {where}", to,
                      render_to_string("email/items_added.txt", ctx), render_to_string("email/items_added.html", ctx))
         told.update(a.lower() for a in to)
@@ -101,6 +105,7 @@ def notify_items_added(items, actor, request=None, how="form"):
         owners = sorted({p.owner.full_name for p in by_purchase})
         who = actor.full_name if actor is not None else ", ".join(owners)
         where = groups[0]["purchase"].reference if len(groups) == 1 else _plural(len(groups), "record")
-        ctx = {**base, "groups": groups, "count": n, "owners": owners, "show_owner": True}
+        pending = sorted({p.owner.full_name for p in by_purchase if p.owner.pending})
+        ctx = {**base, "groups": groups, "count": n, "owners": owners, "show_owner": True, "pending_owners": pending}
         outbox.queue("items_added_notice", f"[{short} Assets] {who} added {_plural(n, 'item')} ({where})", staff,
                      render_to_string("email/items_notice.txt", ctx), render_to_string("email/items_notice.html", ctx))

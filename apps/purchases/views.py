@@ -501,6 +501,9 @@ def bulk_confirm(request):
     notify_items_added(list(new_items), request.user, request, how="bulk")
     n, m = len(result.invoices), result.item_count
     extra = f" {len(result.new_vendors)} new vendor(s) added." if result.new_vendors else ""
+    if result.new_owners:
+        extra += (f" {len(result.new_owners)} person/people not in the portal yet kept as 'Not yet added' "
+                  "(an Admin can add them under People).")
     extra += f" {len(result.new_venues)} new venue(s) added." if result.new_venues else ""
     u = result.unit_count
     messages.success(request, f"Imported {n} record{'s' * (n != 1)} with {m} item{'s' * (m != 1)} "

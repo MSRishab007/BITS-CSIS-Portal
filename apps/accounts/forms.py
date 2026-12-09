@@ -1,4 +1,5 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 
@@ -26,6 +27,20 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         add_email_domain_button(self.fields["username"])
+
+    def clean(self):
+        try:
+            return super().clean()
+        except ValidationError as exc:
+            # Someone named as an owner but not added yet: say so, rather than
+            # "incorrect password" (they have no password).
+            from .backends import find_user
+            who = find_user(self.cleaned_data.get("username") or "")
+            if who is not None and who.pending:
+                raise ValidationError(
+                    "You haven't been added to the portal yet (records may already be kept for you). "
+                    "Please ask the department office to add you.", code="pending") from exc
+            raise
 
 
 class FirstPasswordChangeForm(PasswordChangeForm):

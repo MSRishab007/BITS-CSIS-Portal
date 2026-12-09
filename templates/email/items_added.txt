@@ -1,8 +1,10 @@
 {% autoescape off %}Dear {{ person.full_name }},
 
-{% if by_other %}{{ actor.full_name }} recorded{% else %}You recorded{% endif %} {{ count }} item{{ count|pluralize }} in the {{ PORTAL_NAME }}{% if how == "bulk" %} (bulk upload){% endif %}:
+{% if by_other %}{{ actor.full_name }} recorded{% else %}You recorded{% endif %} {{ count }} item{{ count|pluralize }}{% if owner_not_emailed %} for {{ owner.full_name }} ({{ owner.email }}){% endif %} in the {{ PORTAL_NAME }}{% if how == "bulk" %} (bulk upload){% endif %}:
 
-{% include "email/_item_groups.txt" %}If anything here is wrong, open the record and correct it.
+{% include "email/_item_groups.txt" %}{% if owner_not_emailed %}{% if owner.pending %}{{ owner.full_name }} isn't in the portal yet, so wasn't emailed. These records will be theirs once an Admin adds them (People > Not yet added).{% else %}{{ owner.full_name }}'s account is deactivated, so they weren't emailed.{% endif %}
+
+{% endif %}If anything here is wrong, open the record and correct it.
 
 - {{ PORTAL_NAME }}, {{ DEPARTMENT_SHORT }}
 {{ portal_url }}

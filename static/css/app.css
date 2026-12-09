@@ -1970,3 +1970,13 @@ mark.hl { background: color-mix(in srgb, var(--bits-yellow) 38%, transparent); c
 .activity-filters .actions { flex: 0 0 auto; margin-left: auto; }
 .pager { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
 .nowrap { white-space: nowrap; }
+
+/* Record form: owner from the list, or someone not in the portal yet */
+.owner-pick .link-btn { margin-top: 6px; }
+.owner-new { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--surface-2); }
+.owner-new .field { margin: 0; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.link-btn.small { font-size: .8rem; }
+.owner-new .help { display: block; line-height: 1.5; }
+.owner-new .link-btn { justify-self: start; }

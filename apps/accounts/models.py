@@ -95,6 +95,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=False,
         help_text="Set when a password is generated; the user must choose their own at next sign-in.",
     )
+    pending = models.BooleanField(
+        "Not yet added", default=False,
+        help_text="Named as the owner of records by a HoD or Admin, but not added to the portal yet: "
+                  "can't sign in until an Admin adds them.",
+    )
 
     date_joined = models.DateTimeField(default=timezone.now)
     deactivated_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -137,7 +142,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         if not self.username:
             self.username = self._unique_username(username_from_email(self.email))
         # Record when an account is deactivated / reactivated.
-        if not self.is_active and self.deactivated_at is None:
+        if not self.is_active and self.deactivated_at is None and not self.pending:
             self.deactivated_at = timezone.now()
         elif self.is_active and self.deactivated_at is not None:
             self.deactivated_at = None

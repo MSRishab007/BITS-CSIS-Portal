@@ -11,6 +11,7 @@ urlpatterns = [
     path("people/<int:pk>/", views.person_edit, name="person_edit"),
     path("people/<int:pk>/toggle-active/", views.person_toggle_active, name="person_toggle"),
     path("people/<int:pk>/reset-password/", views.person_reset_password, name="person_reset"),
+    path("people/<int:pk>/add-to-portal/", views.person_add_pending, name="person_add_pending"),
 
     path("lists/", views.lookup_list, name="lookups_home"),
     path("lists/<str:kind>/", views.lookup_list, name="lookups"),

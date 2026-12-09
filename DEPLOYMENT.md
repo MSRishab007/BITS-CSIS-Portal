@@ -227,6 +227,21 @@ At their first sign-in each person **must choose their own password** before the
 anything else. With Google sign-in on (part C), people can skip passwords entirely and
 use **Continue with Google**.
 
+### B2a. Records for people not in the portal yet
+
+A **HoD or Admin** can record items for a faculty member who hasn't been added yet:
+
+- **New item:** under *Purchased by*, choose **Not in the portal yet?** and type their BITS email
+  (and name, optionally).
+- **Bulk upload:** put their BITS email in the *Faculty email or username* column (and optionally their
+  name in *Faculty name (if not in the portal)*). The preview lists who isn't in the portal yet.
+
+The portal keeps them under **People → Status: Not yet added**. They **can't sign in**, by
+password or Google, and aren't emailed (the person who recorded the items gets the
+confirmation instead). To give them access, an **Admin** opens their **⋯** menu and chooses
+**Add to portal**, or simply adds them with **Add person** / **Add many** using the same email.
+That creates their account with a temporary password, and every record kept for them is already theirs.
+
 ### B3. Forgotten passwords
 
 - **In the portal (usual way):** Admin → **People** → the person's **⋯** menu → **Reset

@@ -49,7 +49,32 @@
     </div>
     {% for e in form.kind.errors %}<div class="error">{{ e }}</div>{% endfor %}
     <div class="grid grid-3">
-      {% if form.owner %}{% include "partials/field.html" with field=form.owner %}{% endif %}
+      {% if form.owner %}
+      {# HoD/Admin: a person from the list, or someone not in the portal yet (by email) #}
+      <div class="owner-pick" x-data="{ newOwner: {% if form.new_owner_email.value %}true{% else %}false{% endif %} }">
+        <div x-show="!newOwner">
+          {% include "partials/field.html" with field=form.owner %}
+          <button type="button" class="link-btn small" @click="newOwner = true; $nextTick(() => $refs.newEmail.focus())">Not in the portal yet?</button>
+        </div>
+        <div x-show="newOwner" x-cloak class="owner-new">
+          <div class="field{% if form.new_owner_email.errors %} has-error{% endif %}">
+            <label for="{{ form.new_owner_email.id_for_label }}">Purchased by: their BITS email<span class="req">*</span></label>
+            <input type="email" name="{{ form.new_owner_email.html_name }}" id="{{ form.new_owner_email.id_for_label }}"
+                   value="{{ form.new_owner_email.value|default_if_none:'' }}" x-ref="newEmail" autocomplete="off"
+                   {% for k, v in form.new_owner_email.field.widget.attrs.items %}{% if k != "autocomplete" %}{{ k }}="{{ v }}" {% endif %}{% endfor %}
+                   :disabled="!newOwner">
+            {% for e in form.new_owner_email.errors %}<div class="error">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="field">
+            <label for="{{ form.new_owner_name.id_for_label }}">Their name</label>
+            <input type="text" name="{{ form.new_owner_name.html_name }}" id="{{ form.new_owner_name.id_for_label }}"
+                   value="{{ form.new_owner_name.value|default_if_none:'' }}" placeholder="Taken from the email if blank" :disabled="!newOwner">
+          </div>
+          <div class="help">They'll be listed under People as <strong>Not yet added</strong> and can't sign in until an Admin adds them; these records will then already be theirs.</div>
+          <button type="button" class="link-btn small" @click="newOwner = false">Choose from the list instead</button>
+        </div>
+      </div>
+      {% endif %}
 
       {# Invoice number: on a new purchase it also searches YOUR past invoices #}
       <div class="field combo{% if form.invoice_number.errors %} has-error{% endif %}"

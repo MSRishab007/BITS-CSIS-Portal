@@ -241,6 +241,10 @@ def google_callback(request):
 def portal_user(email):
     """The existing, active account for a verified email; Google never creates one."""
     user = get_user_model().objects.filter(email__iexact=email).first()
+    if user is not None and user.pending:
+        log.info("Google sign-in refused for %s: not yet added to the portal", email)
+        raise GoogleSignInError(f"{email} hasn't been added to the portal yet (records may already be "
+                                "kept for you). Ask the department office to add you.")
     if user is None or not user.is_active:
         log.info("Google sign-in refused for %s: no active portal account", email)
         raise GoogleSignInError(f"There is no portal account for {email}. "

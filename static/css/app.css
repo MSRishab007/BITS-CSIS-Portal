@@ -868,7 +868,8 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw, .a-line, .a-done) { st
 .i-home .a-door, .i-chart [class^="a-b"] { transform-origin: bottom; }
 .i-chart [class^="a-b"] { transform-origin: 50% 100%; }
 .i-trash .a-lid { transform-origin: 0% 100%; }
-.i-clock .a-hand { transform-origin: 0% 0%; }
+/* Clock hands turn around the dial's centre (12,12 of the 24-unit icon), never their own box. */
+.i-clock :is(.a-min, .a-hr) { transform-box: view-box; transform-origin: 50% 50%; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-x, .cmdk-item.active .i-x { transform: rotate(90deg); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-external .a-out, .cmdk-item.active .i-external .a-out { transform: translate(2px, -2px); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-edit .a-pen, .cmdk-item.active .i-edit .a-pen { animation: ic-write .8s var(--ease) infinite; }
@@ -908,7 +909,9 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw, .a-line, .a-done) { st
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-upload .a-lift, .cmdk-item.active .i-upload .a-lift { animation: ic-lift .7s var(--ease); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-trash .a-lid, .cmdk-item.active .i-trash .a-lid { transform: translate(-1px, -2px) rotate(-12deg); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-eye .a-blink, .cmdk-item.active .i-eye .a-blink { animation: ic-blink .5s var(--ease); }
-:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-clock .a-hand, .cmdk-item.active .i-clock .a-hand { transform: rotate(360deg); transition-duration: .9s; }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-clock .a-min, .cmdk-item.active .i-clock .a-min { animation: ic-clock 1.2s linear infinite; }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-clock .a-hr, .cmdk-item.active .i-clock .a-hr { animation: ic-clock 14.4s linear infinite; }
+:is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-clock .a-pin, .cmdk-item.active .i-clock .a-pin { animation: ic-pop .35s var(--snap); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-camera .a-lens, .cmdk-item.active .i-camera .a-lens { animation: ic-pop .4s var(--snap); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-image .a-sun, .cmdk-item.active .i-image .a-sun { transform: translateY(-1.5px); }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-sidebar .a-split, .cmdk-item.active .i-sidebar .a-split { transform: translateX(-2px); }
@@ -917,6 +920,7 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw, .a-line, .a-done) { st
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-dots .a-d2, .cmdk-item.active .i-dots .a-d2 { animation-delay: .08s; }
 :is(.btn, a, button, .menu-item, .qa, label):is(:hover, :focus-visible) .i-dots .a-d3, .cmdk-item.active .i-dots .a-d3 { animation-delay: .16s; }
 @keyframes ic-redraw { from { stroke-dashoffset: 24; } }
+@keyframes ic-clock { to { transform: rotate(360deg); } }
 /* continuous writing: the line is written, held, then fades for the next pass */
 @keyframes ic-write-line { 0% { stroke-dashoffset: 24; opacity: 1; } 45%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 @keyframes ic-draw { from { stroke-dashoffset: 24; } }
@@ -983,6 +987,7 @@ svg.i :is(.a-l1, .a-l2, .a-l3, .a-row1, .a-row2, .a-draw, .a-line, .a-done) { st
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   .tilt { transform: none !important; }
   .sk { animation: none !important; }
+  svg.i, svg.i * { animation: none !important; }   /* looping icon gestures would flicker at .01ms */
   .reveal-on-scroll { opacity: 1 !important; transform: none !important; }
   @view-transition { navigation: none; }
 }

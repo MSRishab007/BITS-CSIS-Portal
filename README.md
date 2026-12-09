@@ -5,6 +5,10 @@
 A web-based system for recording, auditing and analysing the equipment purchased
 by a university department, from the invoice down to each physical unit.
 
+**In use:** <https://csisdata.bits-pilani.ac.in/inventory/>, the department's live portal.
+It is reachable **only from the BITS Pilani network** (campus Wi-Fi or LAN, or the BITS VPN
+when off campus); sign in with your BITS account. Accounts are added by the portal's Admins.
+
 **Live demonstration:** <https://bits-csis-portal.onrender.com/>, with fictional sample
 data; sign in with one of the demo accounts shown on the sign-in page (see [§13.2](#132-render)).
 It sleeps when idle, so the first visit may take about a minute.
@@ -89,8 +93,8 @@ lifecycle status and role. All aggregates are derived from the records themselve
 
 | Role | Visibility | Administrative rights |
 |---|---|---|
-| **Admin** | All records | People (including Admins), lookup lists, custom fields |
-| **HoD** | All records | Views People and the lookup lists / custom fields (read-only) |
+| **Admin** | All records | People (including Admins), lookup lists, custom fields, the Activity page; records for any faculty member, including those not yet in the portal |
+| **HoD** | All records | Views People and the lookup lists / custom fields (read-only); records for any faculty member, including those not yet in the portal |
 | **Faculty** | Own records only | Own records |
 
 All permission decisions are made by role helpers on the user model
@@ -112,6 +116,10 @@ All permission decisions are made by role helpers on the user model
 | **Bulk import** | Excel/CSV template with drop-down lists; per-unit values in a single row; header aliases for the legacy inventory sheet; validated by a full dry run before an atomic commit. |
 | **Analytics** | Spend by month, category, funding source, vendor and faculty; units by condition; compute capacity; warranty expiry. All figures follow the active filters, and charts drill down on click. |
 | **Audit trail** | Every addition, edit and deletion of invoices, items, units, users and lookup entries is stored with its author and timestamp, and shown as a readable history ("IP address — → 172.24.16.134"). |
+| **Activity (Admins)** | One page for the whole department: every change with the fields it touched; sign-ins, sign-outs, failed attempts and lock-outs with IP address and device; who is signed in now (with remote sign-out); and every email sent or failed (with *Send again*). Filters and CSV export. |
+| **Emails** | Confirmation to the owner when items are added (and a notice to HoDs and Admins); warranty reminders 60, 30 and 7 days before expiry, with a daily summary for the HoD; a data backup by email (Excel plus a restorable database copy without passwords) on chosen days. Sent in the background and retried if the mail server is unreachable. |
+| **Owners not yet in the portal** | A HoD or Admin can record items for a faculty member by BITS email before they have an account (form or bulk upload). The person is kept as *Not yet added*: they cannot sign in and are not emailed until an Admin adds them, and their records are then already theirs. |
+| **Sign-in** | BITS email (or short username) and password, or Google's *Continue with Google* button for BITS Workspace accounts; only people already in the portal can sign in either way. |
 | **Administration** | People management with generated one-time passwords; lookup lists (categories, types, funding sources, venues, vendors) and custom fields, all extensible without code changes. |
 
 ## 5. System architecture
@@ -127,22 +135,32 @@ All permission decisions are made by role helpers on the user model
 | Spreadsheets | openpyxl | Template generation, import and export |
 | Audit | django-simple-history | Version history for every model |
 | Authentication hardening | Argon2 password hashing, django-axes | Strong hashing; lockout after repeated failures |
-| Serving | Gunicorn behind Nginx (college server); WhiteNoise (demo hosting) | Standard, well-understood production stack |
+| Google sign-in | Google Identity Services button; ID tokens verified with `google-auth` | Signature, audience, expiry and one-time nonce checked on the server |
+| Serving | Gunicorn with WhiteNoise in a rootless Podman container, behind the department's Nginx (production); Gunicorn behind Nginx with systemd, or Docker, also supported | No root access needed on the shared server; restarts by itself |
 
-All third-party JavaScript and fonts are vendored in the repository, so the
-portal makes no requests to external networks at run time.
+All third-party JavaScript and fonts are vendored in the repository. The only
+outside services the portal uses are optional: Google (for the sign-in button,
+when `GOOGLE_CLIENT_ID` is set) and the mail server (when `EMAIL_HOST` is set).
 
 ### 5.2 Request flow
 
 ```mermaid
 flowchart LR
-    B[Browser<br/>htmx + Alpine.js] -->|HTTPS| N[Nginx]
-    N -->|/static/| S[(Static files)]
-    N -->|app requests| G[Gunicorn workers<br/>Django]
-    G --> D[(SQLite<br/>WAL mode)]
-    G -->|permission check,<br/>X-Accel-Redirect| N
-    N -->|internal location| M[(Private bills)]
+    B["Browser<br/>htmx + Alpine.js"] -->|"HTTPS: csisdata.bits-pilani.ac.in/inventory/"| N["Nginx<br/>department web server"]
+    N -->|"/inventory/ to 127.0.0.1:8081"| G["Podman container<br/>Gunicorn + Django + WhiteNoise"]
+    G --> D[("SQLite, WAL mode<br/>+ private bills")]
+    J["Scheduler container<br/>backups, reminders, email outbox"] --> D
+    G -.->|email| E["SMTP"]
+    J -.->|email| E
 ```
+
+In production the portal runs as two rootless Podman containers managed as
+systemd user services (`deploy/podman/podmanctl`): the website and a scheduler.
+They restart automatically if they stop and start again after a reboot. The
+department's Nginx forwards `/inventory/` to the website container; the portal
+puts the `/inventory` prefix back into every link (`URL_PREFIX`), serves its own
+static files, and sends bills only after a permission check. The database,
+bills, backups and logs live in one data folder outside the container.
 
 Navigation inside the portal replaces only the main content area (htmx
 "boosting"), while the sidebar persists. When only the filters change,
@@ -157,7 +175,8 @@ redrawn from scratch.
 | `catalog` | Lookup lists and admin-defined custom fields |
 | `purchases` | Invoices, items, units; forms, bulk import, exports, asset register |
 | `analytics` | Aggregations and chart data |
-| `administration` | People and list management (Admin); read-only view for the HoD |
+| `administration` | People and list management (Admin); read-only view for the HoD; adding people kept as *Not yet added* |
+| `activity` | Sign-in records, the email outbox (background sending with retries), item-added emails, the Activity page |
 | `core` | Dashboard, search, help, health check; commands for backup, restore, sample data and the static preview |
 
 ## 6. Data model
@@ -219,7 +238,11 @@ erDiagram
 ```
 
 Every table carries `created_at` and `updated_at`. Each audited model has a
-parallel history table holding every past version.
+parallel history table holding every past version. Two further tables support
+the Activity page: `SignInEvent` (sign-ins, sign-outs, failures, lock-outs) and
+`OutgoingEmail` (every email and its delivery state). A user flagged `pending`
+is a faculty member named as an owner but not yet added: inactive, without a
+usable password.
 
 ## 7. Design decisions
 
@@ -261,22 +284,29 @@ rather than bill totals, because a single bill may span several categories.
 
 ## 8. Security and privacy
 
+- **Network.** The production portal is reachable only from the BITS Pilani
+  network (campus or VPN).
 - **Sign-in restriction.** Accounts are limited to the configured email domain
   (`pilani.bits-pilani.ac.in`). Because students share that domain, the list of
-  people maintained by the Admin is the effective gatekeeper.
+  people maintained by the Admin is the effective gatekeeper: Google sign-in
+  never creates accounts, accepts only institute-managed (Workspace) accounts,
+  and admits only existing, active people. People kept as *Not yet added*
+  cannot sign in.
 - **Credentials.** Argon2 hashing is used. Initial passwords are generated, shown
   once and must be changed at first sign-in. An account is locked for 15 minutes
   after five failed attempts.
 - **Authorisation.** Every query passes through `visible_to(user)`; edit rights
   are checked server-side on every request.
 - **Private documents.** Bills are stored under unguessable names outside the
-  web root, and are served only after a permission check (via Nginx
-  `X-Accel-Redirect` in production).
-- **Transport and headers.** HTTPS with secure cookies, HTTP Strict Transport
-  Security once HTTPS is confirmed,
-  `nosniff`, strict referrer policy and frame protection. CSRF protection
-  applies to every form.
-- **Accountability.** The audit trail attributes every change to a user.
+  web root, and are served only after a permission check (streamed by the
+  portal in the container; via Nginx `X-Accel-Redirect` on a systemd install).
+- **Transport and headers.** HTTPS with secure cookies scoped to `/inventory/`
+  under their own names (`inventory_sessionid`, `inventory_csrftoken`), so they
+  never mix with other applications on the same host; `nosniff`, strict
+  referrer policy and frame protection. CSRF protection applies to every form.
+- **Accountability.** The audit trail attributes every change to a user, and
+  the Activity page records every sign-in attempt with its IP address.
+- **Backups by email** carry no passwords or sign-in sessions.
 
 ## 9. User interface
 
@@ -334,7 +364,8 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-The portal is then available at <http://localhost:8000/>.
+The portal is then available at <http://localhost:8000/>. After pulling a new
+version, run `python manage.py migrate` before `runserver`.
 
 ### Sample data
 
@@ -382,15 +413,18 @@ Settings are read from environment variables or a `.env` file (see
 | `SERVE_BILLS_WITH_NGINX` | Serve bills via `X-Accel-Redirect` | off |
 | `SERVE_STATIC` | Serve static files from the application (hosts without Nginx) | off |
 | `BACKUP_DIR`, `BACKUP_KEEP_DAYS`, `LOG_DIR` | Operations | `backups`, `14`, `logs` |
-| `URL_PREFIX` | Path the portal is served under, e.g. `/assets` | empty (host root) |
-| `PORTAL_BASE_URL` | Full address used in QR labels and emails, e.g. `https://csisdata.bits-pilani.ac.in/assets` | the address in use |
+| `URL_PREFIX` | Path the portal is served under, e.g. `/inventory` | empty (host root) |
+| `PORTAL_BASE_URL` | Full address used in QR labels and emails, e.g. `https://csisdata.bits-pilani.ac.in/inventory` | the address in use |
+| `PORTAL_PORT` | Local port the container (or the no-sudo install) listens on, for the web server to forward to | `8081` |
 | `MAX_UPLOAD_MB`, `BULK_UPLOAD_MAX_MB` | Upload limits per file | `50`, `10` |
 | `GOOGLE_CLIENT_ID` | Sign in with Google (Google's button); off while empty | empty |
 | `GOOGLE_CLIENT_SECRET` | Only for the older redirect flow instead of the button | empty |
 | `GOOGLE_REQUIRE_WORKSPACE`, `GOOGLE_HOSTED_DOMAINS` | Accept only institute-managed Google accounts | `True`, any Workspace domain |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` | SMTP for reminders; off while `EMAIL_HOST` is empty | empty, `587`, TLS |
 | `WARRANTY_REMINDER_DAYS`, `WARRANTY_DIGEST_TO` | Reminder stages; summary recipients | `60,30,7`; every active HoD |
-| `BACKUP_EMAIL_TO`, `BACKUP_EMAIL_MAX_MB` | Weekly email backup (Excel + database without passwords); off while empty | empty, `18` |
+| `BACKUP_EMAIL_TO`, `BACKUP_EMAIL_MAX_MB` | Backup by email (Excel + database without passwords); off while empty | empty, `18` |
+| `EMAIL_BACKUP_DAY`, `EMAIL_BACKUP_AT` | When the backup email is sent: `daily`, a day 1–7 (1 = Monday) or a list like `1,4`; time | `1`, `07:30` |
+| `BACKUP_AT`, `REMINDERS_AT` | Times of the nightly full backup and the warranty reminders (container scheduler) | `02:30`, `09:00` |
 | `ITEM_ADDED_EMAILS`, `ITEM_ADDED_NOTIFY_TO` | Email the owner, HoDs and Admins when items are added | `True`; HoDs + Admins |
 | `ACTIVITY_KEEP_DAYS` | Days of sign-in and email records kept for the Activity page | `730` |
 | `PUBLIC_UNIT_PAGES` | Whether scanning a label shows its basic card without sign-in | `True` |
@@ -403,9 +437,9 @@ Settings are read from environment variables or a `.env` file (see
 python manage.py test
 ```
 
-The suite of 210 automated tests covers:
+The suite of 330 automated tests covers:
 
-- authentication and lockout;
+- authentication and lockout, Google sign-in (button and redirect flows);
 - role-based visibility and editing rights;
 - form and model validation;
 - unit synchronisation and uniqueness;
@@ -413,9 +447,13 @@ The suite of 210 automated tests covers:
 - analytics aggregates and exports;
 - the audit trail and the unit log;
 - QR label generation, public unit cards and the scanner lookup;
-- backup and restore;
+- backup and restore, the backup email and warranty reminders;
+- item-added emails, the email outbox and its retries;
+- the Activity page and sign-in records;
+- owners not yet in the portal, from the form and bulk upload;
+- running under a path prefix behind a proxy;
 - generation of the static preview;
-- template hygiene.
+- template hygiene, and page scrolling over tables.
 
 The suite runs on Linux and Windows.
 
@@ -423,40 +461,49 @@ The suite runs on Linux and Windows.
 
 | Target | Purpose | Guide |
 |---|---|---|
-| College server: <https://csisdata.bits-pilani.ac.in/assets/> (Ubuntu, Nginx, Gunicorn, systemd) | Production | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| **CSIS-WEB:** <https://csisdata.bits-pilani.ac.in/inventory/> (BITS network only) | Production: rootless Podman, behind the department's Nginx | [DEPLOYMENT.md § With Podman](DEPLOYMENT.md#with-podman-csis-web-no-sudo) |
+| A server where you have `sudo` | Production alternative: Nginx, Gunicorn, systemd | [DEPLOYMENT.md, parts A–E](DEPLOYMENT.md) |
 | Render | Working demonstration with sample data | [DEPLOYMENT.md § Demo on Render](DEPLOYMENT.md#demo-on-render-before-the-college-server), `render.yaml` |
 | GitHub Pages | Read-only preview with sample data | `.github/workflows/pages.yml` |
 
-### 13.1 College server
+Versions are tagged (`v1.0.0`, `v1.1.0`, …), with notes on the repository's
+**Releases** page.
 
-Setup and updates are scripted:
+### 13.1 College server (CSIS-WEB)
+
+The portal runs as the `inventory` user without `sudo`, in rootless Podman:
 
 ```bash
-sudo bash deploy/scripts/setup.sh https://csisdata.bits-pilani.ac.in/assets   # once
-sudo bash deploy/scripts/update.sh                                             # each new version
+bash ~/csis-inventory/app/deploy/podman/podmanctl install   # once: build, write the services, start
+podmanctl update                                            # each new version: backup, pull, rebuild, restart
+podmanctl status                                            # containers, health, address
 ```
 
-Or with Docker: `docker compose up -d --build` (Dockerfile, docker-compose.yml;
-DEPLOYMENT.md, "Running with Docker").
+The department's Nginx forwards `/inventory/` to `127.0.0.1:8081`
+(`deploy/user/nginx-for-it.conf`). The portal accepts requests with or without
+the prefix, adds `/inventory` back to every link, redirect and static file
+(`URL_PREFIX`, `FORCE_SCRIPT_NAME`), and scopes its cookies to `/inventory/`.
+Two containers run as systemd user services (Podman Quadlet units): the
+website, with a health check that restarts it if it stops answering, and a
+scheduler for the nightly backup (02:30), warranty reminders (09:00), the
+backup email and the email outbox (every 5 minutes). Settings are in
+`~/csis-inventory/app/.env`; data in `~/csis-inventory/data/`.
 
-The portal can run under a path of an existing site (`URL_PREFIX=/assets`): Nginx
-forwards `/assets/…` with the prefix removed, Django adds it back to every link,
-redirect and static file (`FORCE_SCRIPT_NAME`), and the session and CSRF cookies
-are scoped to `/assets/` with their own names. The setup script installs an Nginx
-snippet for the existing server block rather than a site of its own.
+Other ways to run it are scripted too: `sudo bash deploy/scripts/setup.sh <address>`
+(systemd, with `sudo`), `deploy/user/install.sh` (no containers, no `sudo`) and
+`docker compose up -d --build`.
 
 Sign-in with Google (Google's button: a signed ID token checked with
 `google-auth`; BITS Workspace accounts only, existing users only) is turned on by
-`GOOGLE_CLIENT_ID` alone; with `GOOGLE_CLIENT_SECRET` too it uses the redirect flow instead. Warranty reminder
-emails go out daily from a systemd timer (`manage.py send_warranty_reminders`):
-owners at 60, 30 and 7 days before the end date, plus a summary for the HoD; each
-stage is recorded so nothing is sent twice. DEPLOYMENT.md, parts B–D, covers
-accounts, passwords, Google and email.
+`GOOGLE_CLIENT_ID` alone; with `GOOGLE_CLIENT_SECRET` too it uses the redirect flow
+instead. Warranty reminders go to owners at 60, 30 and 7 days before the end date,
+with a summary for the HoD; each stage is recorded so nothing is sent twice.
+DEPLOYMENT.md, parts B–D, covers accounts, passwords, Google and email.
 
-Backups run nightly through a systemd timer (`manage.py portal_backup`), producing
-one archive containing a consistent database copy and all bills.
-`manage.py portal_restore <archive>` restores it. The database file must never
-be copied while the site is running.
+Backups run nightly (`manage.py portal_backup`), producing one archive containing
+a consistent database copy and all bills; 14 days are kept. `manage.py
+portal_restore <archive>` restores it, also from a backup email's database copy.
+The database file must never be copied while the site is running.
 
 ### 13.2 Render
 
@@ -493,10 +540,16 @@ apps/
   purchases/            invoices, items, units, import/export, asset register
   analytics/            aggregations and chart data
   administration/       people and list management
+  activity/             sign-in records, email outbox, item-added emails, Activity page
   core/                 dashboard, search, help, operations commands
 templates/              server-rendered pages and partials
 static/                 CSS design system, JavaScript, vendored libraries, fonts
-deploy/                 Nginx, Gunicorn, systemd, setup/update scripts, Render
+deploy/
+  podman/podmanctl      production on CSIS-WEB: rootless Podman services
+  user/                 no-sudo install, and the Nginx lines for the web server
+  docker/               container entry point and scheduler
+  nginx/, systemd/, scripts/   install with sudo (setup.sh, update.sh, backups)
+Dockerfile, docker-compose.yml   container image and Docker setup
 .github/workflows/      static preview build and publication (GitHub Pages)
 DEPLOYMENT.md           installation and operations guide
 render.yaml             Render Blueprint (demonstration)
@@ -511,6 +564,8 @@ render.yaml             Render Blueprint (demonstration)
 - Warranty and AMC renewals overwrite the previous end date; there is no
   renewal history.
 - Each purchase holds a single bill attachment (unit-log entries carry their own).
+- The production portal is reachable only on the BITS network; QR labels scanned
+  off campus need the BITS VPN.
 
 **Planned work**
 
